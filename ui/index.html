@@ -56,12 +56,11 @@
   </div>
   <div class="toolbar-mobile">
     <button class="key-btn kb" onclick="forceKeyboard()">⌨️ KB</button>
+    <button class="key-btn" onclick="triggerSuggest()">💡 Hint</button>
     <button class="key-btn" onclick="insertText('\t')">TAB</button>
     <button class="key-btn" onclick="insertText(':')">:</button>
+    <button class="key-btn" onclick="insertText('.')">.</button>
     <button class="key-btn" onclick="insertText('->')">-&gt;</button>
-    <button class="key-btn" onclick="insertText('def ')">def</button>
-    <button class="key-btn" onclick="insertText('if ')">if</button>
-    <button class="key-btn" onclick="insertText('vec for ')">vec for</button>
     <button class="key-btn" onclick="insertText('end')">end</button>
   </div>
   <div class="statusbar">
@@ -82,7 +81,8 @@ let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
     'end',
     '',
     'def main():',
-    '\t# พิมพ์ : แล้วกด Enter จะขึ้นย่อหน้า 1 Tab + ปิด end อัตโนมัติ',
+    '\tmut pool = BulletPool.alloc(1000)',
+    '\t',
     'end'
   ].join('\n')
 };
@@ -98,6 +98,12 @@ function forceKeyboard() {
   if (window.AndroidNative && window.AndroidNative.openKeyboard) {
     window.AndroidNative.openKeyboard();
   }
+}
+
+function triggerSuggest() {
+  if (!editor) return;
+  editor.focus();
+  editor.trigger('keyboard', 'editor.action.triggerSuggest', {});
 }
 
 function toggleSidebar() {
@@ -161,18 +167,199 @@ function insertText(txt) {
   editor.focus();
 }
 
+// สแกนตัวแปร ฟังก์ชัน และ Struct ทั้งโปรเจกต์เพื่อใช้ทำ Auto-Complete แบบ Roblox Studio
+function scanProjectSymbols(allCode) {
+  const symbols = new Map();
+  const fnRegex = /\bdef\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)/g;
+  const structRegex = /\b(struct|soa)\s+([a-zA-Z_]\w*)\s*:/g;
+  const varRegex = /^\s*(?:mut\s+)?([a-zA-Z_]\w*)(?:\s*:\s*([a-zA-Z0-9_]+))?\s*=/gm;
+
+  let m;
+  while ((m = fnRegex.exec(allCode)) !== null) {
+    symbols.set(m[1], { kind: 'Function', detail: `def ${m[1]}(${m[2]})`, insert: `${m[1]}($1)` });
+  }
+  while ((m = structRegex.exec(allCode)) !== null) {
+    symbols.set(m[2], { kind: 'Struct', detail: `${m[1]} ${m[2]}`, insert: m[2] });
+  }
+  while ((m = varRegex.exec(allCode)) !== null) {
+    if (!symbols.has(m[1])) {
+      symbols.set(m[1], { kind: 'Variable', detail: m[2] ? `var: ${m[2]}` : 'local variable', insert: m[1] });
+    }
+  }
+  return symbols;
+}
+
 require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' } });
 require(['vs/editor/editor.main'], function () {
   monaco.languages.register({ id: 'zerob' });
   monaco.languages.setMonarchTokensProvider('zerob', {
     tokenizer: {
       root: [
-        [/\b(def|if|elif|else|for|vec|in|while|struct|impl|soa|match|return|use|mut|inline|tick|end|as)\b/, 'keyword'],
+        [/\b(def|if|elif|else|for|vec|in|while|struct|impl|soa|match|return|use|mut|inline|tick|end|as|true|false)\b/, 'keyword'],
         [/\b(i32|i64|f32|f64|bool|str|vec2|vec3|vec4|mat4|Self)\b/, 'type'],
         [/#.*$/, 'comment'],
         [/".*?"/, 'string'],
         [/\b\d+(\.\d+)?(hz)?\b/, 'number']
       ]
+    }
+  });
+
+  // ระบบ Auto-Complete สไตล์ Roblox Studio (Trigger ทั้งตอนพิมพ์ตัวอักษรและเครื่องหมาย .)
+  monaco.languages.registerCompletionItemProvider('zerob', {
+    triggerCharacters: ['.', ':'],
+    provideCompletionItems: function (model, position) {
+      const word = model.getWordUntilPosition(position);
+      const range = {
+        startLineNumber: position.lineNumber,
+        endLineNumber: position.lineNumber,
+        startColumn: word.startColumn,
+        endColumn: word.endColumn
+      };
+      const lineBefore = model.getLineContent(position.lineNumber).substring(0, position.column - 1);
+
+      // 1. Dot-Completion (พิมพ์จุด . หลังโมดูลหรือตัวแปร)
+      if (/\bmath\.$/.test(lineBefore)) {
+        return {
+          suggestions: [
+            { label: 'simd', kind: monaco.languages.CompletionItemKind.Module, insertText: 'simd', detail: 'Hardware SIMD Intrinsics', range },
+            { label: 'sin', kind: monaco.languages.CompletionItemKind.Function, insertText: 'sin(${1:x})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'sin(f32) -> f32', range },
+            { label: 'cos', kind: monaco.languages.CompletionItemKind.Function, insertText: 'cos(${1:x})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'cos(f32) -> f32', range },
+            { label: 'sqrt', kind: monaco.languages.CompletionItemKind.Function, insertText: 'sqrt(${1:x})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Fast hardware sqrt', range },
+            { label: 'lerp', kind: monaco.languages.CompletionItemKind.Function, insertText: 'lerp(${1:a}, ${2:b}, ${3:t})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Linear interpolation', range }
+          ]
+        };
+      }
+      if (/\bgame\.$/.test(lineBefore)) {
+        return {
+          suggestions: [
+            { label: 'engine', kind: monaco.languages.CompletionItemKind.Module, insertText: 'engine', detail: '0B Core Game Engine', range },
+            { label: 'window', kind: monaco.languages.CompletionItemKind.Module, insertText: 'window', detail: 'Window & Display API', range },
+            { label: 'input', kind: monaco.languages.CompletionItemKind.Module, insertText: 'input', detail: 'Touch & Keyboard Input', range }
+          ]
+        };
+      }
+      if (/\.\s*$/.test(lineBefore)) {
+        return {
+          suggestions: [
+            { label: 'alloc', kind: monaco.languages.CompletionItemKind.Method, insertText: 'alloc(${1:count})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Allocate Arena memory block', range },
+            { label: 'new', kind: monaco.languages.CompletionItemKind.Method, insertText: 'new(${1})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Constructor', range },
+            { label: 'x', kind: monaco.languages.CompletionItemKind.Field, insertText: 'x', detail: 'f32 component', range },
+            { label: 'y', kind: monaco.languages.CompletionItemKind.Field, insertText: 'y', detail: 'f32 component', range },
+            { label: 'z', kind: monaco.languages.CompletionItemKind.Field, insertText: 'z', detail: 'f32 component', range },
+            { label: 'length', kind: monaco.languages.CompletionItemKind.Method, insertText: 'length()', detail: 'Vector magnitude -> f32', range },
+            { label: 'normalize', kind: monaco.languages.CompletionItemKind.Method, insertText: 'normalize()', detail: 'Unit vector -> Self', range }
+          ]
+        };
+      }
+
+      // 2. Snippets โครงสร้างสำเร็จรูป (สร้างบล็อก : + Tab + end อัตโนมัติ)
+      const suggestions = [
+        {
+          label: 'def',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'def ${1:name}(${2}):\n\t${0}\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'Function block (def ... end)',
+          range
+        },
+        {
+          label: 'if',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'if ${1:condition}:\n\t${0}\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'If condition block (if ... end)',
+          range
+        },
+        {
+          label: 'ifelse',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'if ${1:condition}:\n\t${2}\nelse:\n\t${0}\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'If-Else block',
+          range
+        },
+        {
+          label: 'for',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'for ${1:i} in ${2:0..10}:\n\t${0}\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'Standard loop (for ... end)',
+          range
+        },
+        {
+          label: 'vec for',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'vec for ${1:item} in ${2:list}:\n\t${0}\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'Auto-SIMD vectorized loop',
+          range
+        },
+        {
+          label: 'struct',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'struct ${1:Name}:\n\t${2:field}: ${3:f32}\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'Data struct block',
+          range
+        },
+        {
+          label: 'soa',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'soa ${1:PoolName}:\n\t${2:pos}: vec3\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'Structure of Arrays (Cache-optimized)',
+          range
+        },
+        {
+          label: 'impl',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'impl ${1:Type}:\n\tdef ${2:method}(mut self):\n\t\t${0}\n\tend\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'Implementation block',
+          range
+        },
+        {
+          label: 'tick',
+          kind: monaco.languages.CompletionItemKind.Snippet,
+          insertText: 'tick ${1:1000hz} as dt:\n\t${0}\nend',
+          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          detail: 'High-frequency game loop',
+          range
+        }
+      ];
+
+      // 3. Keywords & Types มาตรฐานของภาษา 0B
+      const keywords = ['elif', 'else', 'while', 'match', 'return', 'use', 'mut', 'inline', 'as', 'end', 'true', 'false'];
+      keywords.forEach(kw => {
+        suggestions.push({ label: kw, kind: monaco.languages.CompletionItemKind.Keyword, insertText: kw, range });
+      });
+
+      const types = ['i32', 'i64', 'f32', 'f64', 'bool', 'str', 'vec2', 'vec3', 'vec4', 'mat4', 'Self'];
+      types.forEach(tp => {
+        suggestions.push({ label: tp, kind: monaco.languages.CompletionItemKind.TypeParameter, insertText: tp, detail: '0B Native Type', range });
+      });
+
+      // 4. ตัวแปร / ฟังก์ชัน / Struct ที่สแกนเจอจากทุกไฟล์ในโปรเจกต์
+      saveAll();
+      const allCode = Object.values(files).join('\n');
+      const projectSymbols = scanProjectSymbols(allCode);
+      projectSymbols.forEach((info, name) => {
+        const kindMap = {
+          Function: monaco.languages.CompletionItemKind.Function,
+          Struct: monaco.languages.CompletionItemKind.Struct,
+          Variable: monaco.languages.CompletionItemKind.Variable
+        };
+        suggestions.push({
+          label: name,
+          kind: kindMap[info.kind],
+          insertText: info.insert,
+          insertTextRules: info.insert.includes('$1') ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+          detail: info.detail,
+          range
+        });
+      });
+
+      return { suggestions };
     }
   });
 
@@ -184,12 +371,21 @@ require(['vs/editor/editor.main'], function () {
     tabSize: 4,
     insertSpaces: false,
     automaticLayout: true,
-    minimap: { enabled: false }
+    minimap: { enabled: false },
+    quickSuggestions: { other: true, comments: false, strings: false },
+    suggestOnTriggerCharacters: true,
+    acceptSuggestionOnEnter: 'on',
+    tabCompletion: 'on'
   });
 
-  // ดักจับปุ่ม Enter หลังเครื่องหมาย : เพื่อสร้าง 1 Tab + บรรทัด end อัตโนมัติ 100%
+  // ดักจับปุ่ม Enter หลัง : (ทำงานเฉพาะตอนที่ไม่ได้เปิดเมนู Auto-Complete ค้างอยู่)
   editor.onKeyDown((e) => {
     if (e.keyCode === monaco.KeyCode.Enter) {
+      const suggestWidget = editor.getContribution('editor.contrib.suggestController');
+      if (suggestWidget && suggestWidget.model && suggestWidget.model.state !== 0) {
+        return; // ให้ Enter เลือกคำจาก Auto-Complete ก่อน
+      }
+
       const model = editor.getModel();
       const pos = editor.getPosition();
       const lineText = model.getLineContent(pos.lineNumber);
@@ -208,7 +404,6 @@ require(['vs/editor/editor.main'], function () {
           forceMoveMarkers: true
         }]);
 
-        // ย้ายเคอร์เซอร์ไปอยู่ตรงกลางบรรทัดที่มี 1 Tab ทันที
         editor.setPosition({
           lineNumber: pos.lineNumber + 1,
           column: innerIndent.length + 1
