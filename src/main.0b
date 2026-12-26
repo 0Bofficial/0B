@@ -1,0 +1,18 @@
+use app.bridge
+use math.simd
+
+struct AppConfig:
+    title: str
+    tick_hz: i32
+end
+
+def boot_studio():
+    cfg = AppConfig(title: "0B Studio - Zero B IDE", tick_hz: 1000)
+    if cfg.tick_hz == 1000:
+        bridge.launch_vscode_ui(cfg.title)
+    end
+end
+
+def main():
+    boot_studio()
+end

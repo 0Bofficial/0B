@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>0B Studio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1e1e1e; color: #cccccc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .titlebar { height: 28px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; }
+  .main { flex: 1; display: flex; overflow: hidden; }
+  .activitybar { width: 42px; background: #333333; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 16px; border-right: 1px solid #252526; }
+  .icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #858585; font-weight: bold; font-size: 14px; cursor: pointer; }
+  .icon.active { color: #ffffff; border-left: 2px solid #007acc; }
+  .sidebar { width: 150px; background: #252526; border-right: 1px solid #1e1e1e; padding: 8px; font-size: 12px; display: flex; flex-direction: column; }
+  .sidebar-title { font-size: 10px; font-weight: bold; color: #bbbbbb; margin-bottom: 8px; letter-spacing: 0.5px; }
+  .file-item { padding: 4px 6px; background: #37373d; color: #ffffff; border-radius: 3px; cursor: pointer; }
+  .editor-area { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; }
+  .tabs { height: 32px; background: #252526; display: flex; align-items: center; border-bottom: 1px solid #1e1e1e; }
+  .tab { height: 100%; padding: 0 12px; background: #1e1e1e; color: #ffffff; display: flex; align-items: center; font-size: 12px; border-top: 1px solid #007acc; gap: 6px; }
+  #container { flex: 1; width: 100%; }
+  .toolbar-mobile { height: 36px; background: #2d2d2d; display: flex; align-items: center; padding: 0 6px; gap: 6px; border-top: 1px solid #3c3c3c; }
+  .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 13px; }
+  .statusbar { height: 22px; background: #007acc; color: #ffffff; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+</head>
+<body>
+  <div class="titlebar">
+    <span>0B Studio — main.0b</span>
+    <span style="color:#4ec9b0;font-weight:bold;">⚡ 1000Hz Ready</span>
+  </div>
+  <div class="main">
+    <div class="activitybar">
+      <div class="icon active">📄</div>
+      <div class="icon">🔍</div>
+      <div class="icon">▶</div>
+    </div>
+    <div class="sidebar">
+      <div class="sidebar-title">EXPLORER</div>
+      <div class="file-item">◈ main.0b</div>
+    </div>
+    <div class="editor-area">
+      <div class="tabs">
+        <div class="tab"><span style="color:#e06c75;">◈</span> main.0b</div>
+      </div>
+      <div id="container"></div>
+    </div>
+  </div>
+  <div class="toolbar-mobile">
+    <button class="key-btn" onclick="insertText('\t')">TAB</button>
+    <button class="key-btn" onclick="insertText(':')">:</button>
+    <button class="key-btn" onclick="insertText('->')">-&gt;</button>
+    <button class="key-btn" onclick="insertText('vec for ')">vec for</button>
+    <button class="key-btn" onclick="insertText('end')">end</button>
+  </div>
+  <div class="statusbar">
+    <span>0B (Zero B) • 1000Hz Target</span>
+    <span>Ln 1, Col 1 • UTF-8</span>
+  </div>
+
+<script>
+let editor;
+function insertText(txt) {
+  if (!editor) return;
+  editor.trigger('keyboard', 'type', { text: txt });
+  editor.focus();
+}
+require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' } });
+require(['vs/editor/editor.main'], function () {
+  monaco.languages.register({ id: 'zerob' });
+  monaco.languages.setMonarchTokensProvider('zerob', {
+    tokenizer: {
+      root: [
+        [/\b(def|if|elif|else|for|vec|in|while|struct|impl|soa|match|return|use|mut|inline|tick|end|as)\b/, 'keyword'],
+        [/\b(i32|i64|f32|f64|bool|str|vec2|vec3|vec4|mat4|Self)\b/, 'type'],
+        [/#.*$/, 'comment'],
+        [/".*?"/, 'string'],
+        [/\b\d+(\.\d+)?(hz)?\b/, 'number']
+      ]
+    }
+  });
+  monaco.languages.setLanguageConfiguration('zerob', {
+    indentationRules: {
+      increaseIndentPattern: /^.*:\s*$/,
+      decreaseIndentPattern: /^\s*(end|elif|else)\b.*$/
+    },
+    onEnterRules: [
+      {
+        beforeText: /^.*:\s*$/,
+        action: { indentAction: monaco.languages.IndentAction.IndentOutdent, appendText: 'end' }
+      }
+    ]
+  });
+  editor = monaco.editor.create(document.getElementById('container'), {
+    value: [
+      'use game.engine',
+      'use math.simd',
+      '',
+      'soa BulletPool:',
+      '\tpos: vec3',
+      '\tvel: vec3',
+      'end',
+      '',
+      'def main():',
+      '\ttick 1000hz as dt:',
+      '\t\t# พิมพ์ : แล้วกด Enter จะขึ้นย่อหน้า + ปิด end อัตโนมัติ',
+      '\tend',
+      'end'
+    ].join('\n'),
+    language: 'zerob',
+    theme: 'vs-dark',
+    fontSize: 14,
+    tabSize: 4,
+    insertSpaces: false,
+    automaticLayout: true,
+    minimap: { enabled: false }
+  });
+});
+</script>
+</body>
+</html>

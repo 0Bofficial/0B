@@ -1,0 +1,13 @@
+[package]
+name = "zerob_studio"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "main"
+crate-type = ["cdylib"]
+
+[dependencies]
+wry = "0.47"
+tao = "0.30"
+android-activity = { version = "0.6", features = ["native-activity"] }

@@ -1,0 +1,36 @@
+name: Build 0B Studio APK
+
+on:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust & Android Target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Setup Java & Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install cargo-apk
+        run: cargo install cargo-apk
+
+      - name: Verify 0B Source & Build APK
+        run: |
+          test -f src/main.0b
+          cargo apk build --release --target aarch64-linux-android
+
+      - name: Upload 0B-Studio APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 0B-Studio-v0.1-arm64
+          path: target/release/apk/*.apk
