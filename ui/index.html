@@ -8,6 +8,10 @@
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body { background: #1e1e1e; color: #d4d4d4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
   .titlebar { height: 26px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; flex-shrink: 0; }
+  .diag-badge { display: flex; gap: 8px; font-size: 11px; font-family: monospace; }
+  .err-cnt { color: #f44747; font-weight: bold; }
+  .warn-cnt { color: #cca700; font-weight: bold; }
+
   .main { flex: 1; display: flex; overflow: hidden; position: relative; }
   .activitybar { width: 40px; background: #333333; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 14px; border-right: 1px solid #252526; flex-shrink: 0; }
   .icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: #858585; font-size: 15px; cursor: pointer; }
@@ -37,17 +41,28 @@
   .code-input {
     background: transparent; color: transparent; caret-color: #ffffff;
     resize: none; overflow: hidden; z-index: 2; user-select: text;
-    pointer-events: none; /* ล็อกไว้ตอนเลื่อนจอ เพื่อไม่ให้คีย์บอร์ดเด้ง */
+    pointer-events: none;
   }
   .code-input.editing { pointer-events: auto; }
 
-  /* Syntax Colors */
+  /* Syntax & Diagnostic Underlines */
   .kw { color: #569cd6; font-weight: bold; }
   .tp { color: #4ec9b0; }
   .fn { color: #dcdcaa; }
   .str { color: #ce9178; }
   .num { color: #b5cea8; }
   .cmt { color: #6a9955; }
+  .squiggly-err { text-decoration: underline wavy #f44747; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+  .squiggly-warn { text-decoration: underline wavy #cca700; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+
+  /* Floating Diagnostic Banner (Shows Error/Warning on current line) */
+  .diag-toast {
+    position: fixed; bottom: 38px; right: 10px; max-width: 75%;
+    padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 11px;
+    z-index: 45; display: none; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+  .diag-toast.err { background: #3a1d1d; color: #ff8080; border: 1px solid #f44747; }
+  .diag-toast.warn { background: #363018; color: #ffe066; border: 1px solid #cca700; }
 
   /* Roblox-Style Auto-Complete Popup */
   .ac-popup {
@@ -67,7 +82,10 @@
 <body>
   <div class="titlebar">
     <span id="title-text">0B Studio — main.0b</span>
-    <span style="color:#cccccc;font-size:11px;">Zero B IDE</span>
+    <div class="diag-badge">
+      <span class="err-cnt" id="err-cnt">✕ 0</span>
+      <span class="warn-cnt" id="warn-cnt">⚠ 0</span>
+    </div>
   </div>
   <div class="main">
     <div class="activitybar">
@@ -91,6 +109,7 @@
           <textarea class="code-input" id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
         </div>
       </div>
+      <div class="diag-toast" id="diag-toast"></div>
       <div class="ac-popup" id="ac-popup"></div>
     </div>
   </div>
@@ -111,6 +130,7 @@ const highlight = document.getElementById('highlight');
 const gutter = document.getElementById('gutter');
 const viewport = document.getElementById('viewport');
 const acPopup = document.getElementById('ac-popup');
+const diagToast = document.getElementById('diag-toast');
 
 let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
   'main.0b': [
@@ -124,14 +144,17 @@ let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
     '',
     'def main():',
     '\tmut pool = BulletPool.alloc(1000)',
-    '\t',
+    '\tpool.pos.x = 10.0',
     'end'
   ].join('\n')
 };
 let activeFile = Object.keys(files)[0];
 let saveTimer = null;
 let acItems = [];
-let acIndex = 0;
+let lineDiagnostics = {}; // lineIndex -> { type: 'err'|'warn', msg: string, tokens: Set }
+
+const KEYWORDS = new Set(['def','if','elif','else','for','vec','in','while','struct','impl','soa','match','return','use','mut','inline','tick','end','as','true','false','self','Self']);
+const BUILTINS = new Set(['i32','i64','f32','f64','bool','str','vec2','vec3','vec4','mat4','math','game','print','alloc','new','len']);
 
 function saveAllNow() {
   files[activeFile] = input.value;
@@ -142,32 +165,206 @@ function saveDebounced() {
   saveTimer = setTimeout(saveAllNow, 500);
 }
 
-// 60-120FPS Instant Syntax Highlighter & Auto-Sizer
+// 0B Static Analyzer: Red (Syntax Errors) & Yellow (unknow global / un use)
+function analyze0BCode(code) {
+  const lines = code.split('\n');
+  const diags = {};
+  const addDiag = (lineIdx, type, msg, token = null) => {
+    if (!diags[lineIdx]) diags[lineIdx] = { type, msgs: [], tokens: [] };
+    if (type === 'err') diags[lineIdx].type = 'err';
+    diags[lineIdx].msgs.push(msg);
+    if (token) diags[lineIdx].tokens.push({ token, type });
+  };
+
+  // Collect cross-file globals (def, struct, soa)
+  const crossGlobals = new Set(BUILTINS);
+  Object.entries(files).forEach(([fname, fcode]) => {
+    if (fname === activeFile) return;
+    let m;
+    const r = /\b(?:def|struct|soa)\s+([a-zA-Z_]\w*)/g;
+    while ((m = r.exec(fcode)) !== null) crossGlobals.add(m[1]);
+  });
+
+  const blockStack = [];
+  const declaredVars = new Map(); // name -> { line, used, kind }
+  const structFields = new Set();
+
+  // Pass 1: Syntax & Declarations
+  lines.forEach((rawLine, idx) => {
+    const clean = rawLine.replace(/#.*$/, '');
+    const trimmed = clean.trim();
+    if (!trimmed) return;
+
+    // Unclosed quotes or parens
+    const quoteCount = (clean.match(/"/g) || []).length;
+    if (quoteCount % 2 !== 0) addDiag(idx, 'err', 'Syntax Error: เครื่องหมายคำพูด " ยังไม่ปิด');
+    const openP = (clean.match(/\(/g) || []).length;
+    const closeP = (clean.match(/\)/g) || []).length;
+    if (openP !== closeP) addDiag(idx, 'err', 'Syntax Error: วงเล็บ ( ) เปิด-ปิดไม่ครบ');
+
+    // Block openers requiring ':'
+    const blockMatch = trimmed.match(/^(def|if|elif|else|for|vec\s+for|while|struct|impl|soa|tick)\b/);
+    if (blockMatch) {
+      if (!trimmed.endsWith(':')) {
+        addDiag(idx, 'err', `Syntax Error: คำสั่ง '${blockMatch[1]}' ต้องลงท้ายด้วย ':'`, blockMatch[1]);
+      }
+      if (blockMatch[1] !== 'elif' && blockMatch[1] !== 'else') {
+        blockStack.push({ kw: blockMatch[1], line: idx });
+      }
+    } else if (/^end\b/.test(trimmed)) {
+      if (blockStack.length === 0) {
+        addDiag(idx, 'err', "Syntax Error: พบ 'end' เกินโดยไม่มีบล็อกเปิด", 'end');
+      } else {
+        blockStack.pop();
+      }
+    }
+
+    // Track `use module.item`
+    const useMatch = trimmed.match(/^use\s+([a-zA-Z_]\w*)(?:\.([a-zA-Z_]\w*))?/);
+    if (useMatch) {
+      crossGlobals.add(useMatch[1]);
+      if (useMatch[2]) crossGlobals.add(useMatch[2]);
+      return;
+    }
+
+    // Track struct / soa / def names
+    const topDecl = trimmed.match(/^(?:def|struct|soa)\s+([a-zA-Z_]\w*)/);
+    if (topDecl) {
+      crossGlobals.add(topDecl[1]);
+      if (topDecl[1] !== 'main') {
+        declaredVars.set(topDecl[1], { line: idx, used: false, isFunc: trimmed.startsWith('def') });
+      }
+    }
+
+    // Track function params & for-loop vars
+    const fnParams = trimmed.match(/^def\s+[a-zA-Z_]\w*\s*\(([^)]*)\)/);
+    if (fnParams && fnParams[1].trim()) {
+      fnParams[1].split(',').forEach(p => {
+        const pname = p.replace(/\bmut\b/, '').split(':')[0].trim();
+        if (pname && pname !== 'self') declaredVars.set(pname, { line: idx, used: false });
+      });
+    }
+    const forVar = trimmed.match(/^(?:vec\s+)?for\s+([a-zA-Z_]\w*)\s+in\b/);
+    if (forVar) declaredVars.set(forVar[1], { line: idx, used: false });
+
+    // Track struct/soa field declarations (`pos: vec3`)
+    if (blockStack.length > 0 && (blockStack[blockStack.length - 1].kw === 'struct' || blockStack[blockStack.length - 1].kw === 'soa')) {
+      const fld = trimmed.match(/^([a-zA-Z_]\w*)\s*:/);
+      if (fld) { structFields.add(fld[1]); return; }
+    }
+
+    // Track local variable declarations (`mut x = ...` or `x = ...` or `x: f32 = ...`)
+    const varDecl = trimmed.match(/^(?:mut\s+)?([a-zA-Z_]\w*)(?:\s*:\s*[a-zA-Z0-9_]+)?\s*=(?!=)/);
+    if (varDecl && !KEYWORDS.has(varDecl[1])) {
+      if (!declaredVars.has(varDecl[1])) {
+        declaredVars.set(varDecl[1], { line: idx, used: false });
+      }
+    }
+  });
+
+  // Unclosed blocks -> Red Error on opener line
+  blockStack.forEach(b => {
+    addDiag(b.line, 'err', `Syntax Error: บล็อก '${b.kw}' ยังไม่ปิด 'end'`, b.kw);
+  });
+
+  // Pass 2: Check identifier usages -> 'unknow global' & mark used vars
+  lines.forEach((rawLine, idx) => {
+    const clean = rawLine.replace(/#.*$/, '').replace(/".*?"/g, '""');
+    const trimmed = clean.trim();
+    if (!trimmed || trimmed.startsWith('use ')) return;
+
+    const idRegex = /\b([a-zA-Z_]\w*)\b/g;
+    let m;
+    while ((m = idRegex.exec(clean)) !== null) {
+      const name = m[1];
+      const charBefore = clean[m.index - 1];
+      if (KEYWORDS.has(name) || BUILTINS.has(name) || structFields.has(name)) continue;
+      if (charBefore === '.') continue; // property access like .pos or .alloc
+
+      // Skip declaration site itself
+      const isDeclHere = declaredVars.has(name) && declaredVars.get(name).line === idx &&
+        new RegExp(`^(?:def|struct|soa|mut|for|vec\\s+for)?\\s*${name}\\b`).test(trimmed);
+      if (isDeclHere) continue;
+
+      if (declaredVars.has(name)) {
+        declaredVars.get(name).used = true;
+      } else if (!crossGlobals.has(name)) {
+        addDiag(idx, 'warn', `unknow global "${name}"`, name);
+      }
+    }
+  });
+
+  // Pass 3: Unused variables -> 'un use "ตัวแปร"'
+  declaredVars.forEach((info, name) => {
+    if (!info.used) {
+      addDiag(info.line, 'warn', `un use "${name}"`, name);
+    }
+  });
+
+  return diags;
+}
+
+// 60-120FPS Instant Syntax Highlighter + Error/Warning Squigglies
 function syncEditor() {
   const code = input.value;
   const lines = code.split('\n');
+  lineDiagnostics = analyze0BCode(code);
 
-  // Update Line Numbers
+  let errTotal = 0, warnTotal = 0;
+  Object.values(lineDiagnostics).forEach(d => {
+    if (d.type === 'err') errTotal++; else warnTotal++;
+  });
+  document.getElementById('err-cnt').textContent = `✕ ${errTotal}`;
+  document.getElementById('warn-cnt').textContent = `⚠ ${warnTotal}`;
+
   let nums = '';
   for (let i = 1; i <= lines.length; i++) nums += i + '\n';
   gutter.textContent = nums;
 
-  // Escape HTML & Colorize
-  let esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  esc = esc
-    .replace(/(#.*$)/gm, '<span class="cmt">$1</span>')
-    .replace(/(".*?")/g, '<span class="str">$1</span>')
-    .replace(/\b(def|if|elif|else|for|vec|in|while|struct|impl|soa|match|return|use|mut|inline|tick|end|as|true|false)\b/g, '<span class="kw">$1</span>')
-    .replace(/\b(i32|i64|f32|f64|bool|str|vec2|vec3|vec4|mat4|Self)\b/g, '<span class="tp">$1</span>')
-    .replace(/\b([a-zA-Z_]\w*)(?=\s*\()/g, '<span class="fn">$1</span>')
-    .replace(/\b(\d+(?:\.\d+)?(?:hz)?)\b/g, '<span class="num">$1</span>');
+  const renderedLines = lines.map((line, idx) => {
+    let esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    esc = esc
+      .replace(/(#.*$)/g, '<span class="cmt">$1</span>')
+      .replace(/(".*?")/g, '<span class="str">$1</span>')
+      .replace(/\b(def|if|elif|else|for|vec|in|while|struct|impl|soa|match|return|use|mut|inline|tick|end|as|true|false)\b/g, '<span class="kw">$1</span>')
+      .replace(/\b(i32|i64|f32|f64|bool|str|vec2|vec3|vec4|mat4|Self)\b/g, '<span class="tp">$1</span>')
+      .replace(/\b([a-zA-Z_]\w*)(?=\s*\()/g, '<span class="fn">$1</span>')
+      .replace(/\b(\d+(?:\.\d+)?(?:hz)?)\b/g, '<span class="num">$1</span>');
 
-  highlight.innerHTML = esc + '\n';
+    const d = lineDiagnostics[idx];
+    if (d) {
+      const cls = d.type === 'err' ? 'squiggly-err' : 'squiggly-warn';
+      if (d.tokens.length > 0) {
+        d.tokens.forEach(t => {
+          const tCls = t.type === 'err' ? 'squiggly-err' : 'squiggly-warn';
+          esc = esc.replace(new RegExp(`\\b(${t.token})\\b(?![^<]*>)`), `<span class="${tCls}">$1</span>`);
+        });
+      } else {
+        esc = `<span class="${cls}">${esc}</span>`;
+      }
+    }
+    return esc;
+  });
 
-  // Expand stack so viewport scrolls natively at 60-120fps
+  highlight.innerHTML = renderedLines.join('\n') + '\n';
+
   const stack = document.getElementById('code-stack');
   stack.style.width = Math.max(viewport.clientWidth - 38, highlight.scrollWidth + 24) + 'px';
   stack.style.height = Math.max(viewport.clientHeight, highlight.scrollHeight + 24) + 'px';
+  updateDiagToast();
+}
+
+function updateDiagToast() {
+  const pos = input.selectionStart || 0;
+  const lineIdx = input.value.substring(0, pos).split('\n').length - 1;
+  const d = lineDiagnostics[lineIdx];
+  if (d && d.msgs.length > 0) {
+    diagToast.className = 'diag-toast ' + d.type;
+    diagToast.textContent = (d.type === 'err' ? '✕ ' : '⚠ ') + d.msgs.join(' | ');
+    diagToast.style.display = 'block';
+  } else {
+    diagToast.style.display = 'none';
+  }
 }
 
 // แยก Scroll (ปัดนิ้ว) กับ Tap 1 ที (กดแก้ไข) เด็ดขาด 100%
@@ -195,6 +392,7 @@ viewport.addEventListener('touchmove', (e) => {
 viewport.addEventListener('touchend', (e) => {
   if (!isScrolling && e.changedTouches.length === 1) {
     enableEditAndKeyboard();
+    setTimeout(updateDiagToast, 20);
   }
 });
 
@@ -281,7 +479,6 @@ function insertText(txt) {
   showAutoComplete();
 }
 
-// Roblox Studio-Style Auto-Complete Engine
 const SNIPPETS = [
   { label: 'def', type: 'Snippet', text: 'def name():\n\t\nend', offset: 4 },
   { label: 'if', type: 'Snippet', text: 'if cond:\n\t\nend', offset: 3 },
@@ -349,7 +546,6 @@ function showAutoComplete() {
     return;
   }
 
-  acIndex = 0;
   acPopup.innerHTML = '';
   acItems.slice(0, 8).forEach((item, idx) => {
     const div = document.createElement('div');
@@ -373,7 +569,6 @@ function applyAutoComplete(item, replaceLen) {
   input.focus();
 }
 
-// กด Enter หลัง : -> ขึ้นบรรทัดใหม่พร้อม 1 Tab + ปิด end อัตโนมัติ
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     const pos = input.selectionStart;
@@ -400,6 +595,8 @@ input.addEventListener('input', () => {
   saveDebounced();
   showAutoComplete();
 });
+input.addEventListener('click', updateDiagToast);
+input.addEventListener('keyup', updateDiagToast);
 
 input.value = files[activeFile];
 syncEditor();
