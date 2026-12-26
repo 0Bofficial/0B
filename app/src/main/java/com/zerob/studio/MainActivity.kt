@@ -2,7 +2,11 @@ package com.zerob.studio
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.view.inputmethod.InputMethodManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -14,14 +18,31 @@ class MainActivity : Activity() {
 
     private external fun getAppTitle(): String
     private external fun getVscodeHtml(): String
+    private lateinit var webView: WebView
+
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun openKeyboard() {
+            runOnUiThread {
+                webView.requestFocus()
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         title = getAppTitle()
-        val webView = WebView(this).apply {
+
+        webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            addJavascriptInterface(AndroidBridge(), "AndroidNative")
             webViewClient = WebViewClient()
             webChromeClient = WebChromeClient()
             loadDataWithBaseURL("https://zerob.local/", getVscodeHtml(), "text/html", "UTF-8", null)

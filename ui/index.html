@@ -5,67 +5,162 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>0B Studio</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body { background: #1e1e1e; color: #cccccc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-  .titlebar { height: 28px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; }
+  .titlebar { height: 26px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; }
   .main { flex: 1; display: flex; overflow: hidden; }
-  .activitybar { width: 42px; background: #333333; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 16px; border-right: 1px solid #252526; }
-  .icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #858585; font-weight: bold; font-size: 14px; cursor: pointer; }
+  .activitybar { width: 42px; background: #333333; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 14px; border-right: 1px solid #252526; }
+  .icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: #858585; font-size: 15px; cursor: pointer; }
   .icon.active { color: #ffffff; border-left: 2px solid #007acc; }
-  .sidebar { width: 150px; background: #252526; border-right: 1px solid #1e1e1e; padding: 8px; font-size: 12px; display: flex; flex-direction: column; }
-  .sidebar-title { font-size: 10px; font-weight: bold; color: #bbbbbb; margin-bottom: 8px; letter-spacing: 0.5px; }
-  .file-item { padding: 4px 6px; background: #37373d; color: #ffffff; border-radius: 3px; cursor: pointer; }
-  .editor-area { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; }
-  .tabs { height: 32px; background: #252526; display: flex; align-items: center; border-bottom: 1px solid #1e1e1e; }
-  .tab { height: 100%; padding: 0 12px; background: #1e1e1e; color: #ffffff; display: flex; align-items: center; font-size: 12px; border-top: 1px solid #007acc; gap: 6px; }
+  .sidebar { width: 175px; background: #252526; border-right: 1px solid #1e1e1e; display: flex; flex-direction: column; }
+  .sidebar-header { height: 28px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: bold; color: #bbbbbb; }
+  .new-btn { background: none; border: none; color: #cccccc; font-size: 16px; cursor: pointer; padding: 0 4px; }
+  .file-list { flex: 1; overflow-y: auto; padding: 4px; }
+  .file-item { padding: 5px 8px; font-size: 12px; border-radius: 3px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+  .file-item.active { background: #37373d; color: #ffffff; }
+  .del-btn { color: #858585; font-size: 11px; padding: 0 4px; }
+  .editor-area { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; min-width: 0; }
+  .tabs { height: 30px; background: #252526; display: flex; align-items: center; overflow-x: auto; border-bottom: 1px solid #1e1e1e; }
+  .tab { height: 100%; padding: 0 12px; background: #2d2d2d; color: #969696; display: flex; align-items: center; font-size: 12px; border-right: 1px solid #252526; gap: 6px; cursor: pointer; white-space: nowrap; }
+  .tab.active { background: #1e1e1e; color: #ffffff; border-top: 1px solid #007acc; }
   #container { flex: 1; width: 100%; }
-  .toolbar-mobile { height: 36px; background: #2d2d2d; display: flex; align-items: center; padding: 0 6px; gap: 6px; border-top: 1px solid #3c3c3c; }
-  .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 13px; }
-  .statusbar { height: 22px; background: #007acc; color: #ffffff; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; }
+  .toolbar-mobile { height: 34px; background: #2d2d2d; display: flex; align-items: center; padding: 0 8px; gap: 6px; border-top: 1px solid #3c3c3c; overflow-x: auto; }
+  .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: nowrap; cursor: pointer; }
+  .key-btn.kb { background: #007acc; font-weight: bold; }
+  .statusbar { height: 20px; background: #007acc; color: #ffffff; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
 </head>
 <body>
   <div class="titlebar">
-    <span>0B Studio — main.0b</span>
-    <span style="color:#4ec9b0;font-weight:bold;">⚡ 1000Hz Ready</span>
+    <span id="title-text">0B Studio — main.0b</span>
+    <span style="color:#cccccc;font-size:11px;">Zero B IDE</span>
   </div>
   <div class="main">
     <div class="activitybar">
-      <div class="icon active">📄</div>
-      <div class="icon">🔍</div>
-      <div class="icon">▶</div>
+      <div class="icon active" onclick="toggleSidebar()" title="Explorer">📄</div>
+      <div class="icon" onclick="createNewFile()" title="New File">➕</div>
+      <div class="icon" onclick="forceKeyboard()" title="Keyboard">⌨️</div>
     </div>
-    <div class="sidebar">
-      <div class="sidebar-title">EXPLORER</div>
-      <div class="file-item">◈ main.0b</div>
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <span>EXPLORER</span>
+        <button class="new-btn" onclick="createNewFile()">+</button>
+      </div>
+      <div class="file-list" id="file-list"></div>
     </div>
     <div class="editor-area">
-      <div class="tabs">
-        <div class="tab"><span style="color:#e06c75;">◈</span> main.0b</div>
-      </div>
+      <div class="tabs" id="tabs"></div>
       <div id="container"></div>
     </div>
   </div>
   <div class="toolbar-mobile">
+    <button class="key-btn kb" onclick="forceKeyboard()">⌨️ KB</button>
     <button class="key-btn" onclick="insertText('\t')">TAB</button>
     <button class="key-btn" onclick="insertText(':')">:</button>
     <button class="key-btn" onclick="insertText('->')">-&gt;</button>
+    <button class="key-btn" onclick="insertText('def ')">def</button>
+    <button class="key-btn" onclick="insertText('if ')">if</button>
     <button class="key-btn" onclick="insertText('vec for ')">vec for</button>
     <button class="key-btn" onclick="insertText('end')">end</button>
   </div>
   <div class="statusbar">
-    <span>0B (Zero B) • 1000Hz Target</span>
-    <span>Ln 1, Col 1 • UTF-8</span>
+    <span>0B (Zero B)</span>
+    <span id="cursor-pos">Ln 1, Col 1 • UTF-8</span>
   </div>
 
 <script>
 let editor;
+let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
+  'main.0b': [
+    'use game.engine',
+    'use math.simd',
+    '',
+    'soa BulletPool:',
+    '\tpos: vec3',
+    '\tvel: vec3',
+    'end',
+    '',
+    'def main():',
+    '\t# พิมพ์ : แล้วกด Enter จะขึ้นย่อหน้า 1 Tab + ปิด end อัตโนมัติ',
+    'end'
+  ].join('\n')
+};
+let activeFile = Object.keys(files)[0];
+
+function saveAll() {
+  if (editor && activeFile) files[activeFile] = editor.getValue();
+  localStorage.setItem('0b_files', JSON.stringify(files));
+}
+
+function forceKeyboard() {
+  if (editor) editor.focus();
+  if (window.AndroidNative && window.AndroidNative.openKeyboard) {
+    window.AndroidNative.openKeyboard();
+  }
+}
+
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.style.display = sb.style.display === 'none' ? 'flex' : 'none';
+}
+
+function renderUI() {
+  const list = document.getElementById('file-list');
+  const tabs = document.getElementById('tabs');
+  list.innerHTML = '';
+  tabs.innerHTML = '';
+
+  Object.keys(files).forEach(name => {
+    const item = document.createElement('div');
+    item.className = 'file-item' + (name === activeFile ? ' active' : '');
+    item.innerHTML = `<span onclick="switchFile('${name}')">◈ ${name}</span>` +
+      (Object.keys(files).length > 1 ? `<span class="del-btn" onclick="deleteFile('${name}')">✕</span>` : '');
+    list.appendChild(item);
+
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (name === activeFile ? ' active' : '');
+    tab.innerHTML = `<span style="color:#e06c75;">◈</span> ${name}`;
+    tab.onclick = () => switchFile(name);
+    tabs.appendChild(tab);
+  });
+  document.getElementById('title-text').textContent = `0B Studio — ${activeFile}`;
+}
+
+function switchFile(name) {
+  saveAll();
+  activeFile = name;
+  editor.setValue(files[name]);
+  renderUI();
+}
+
+function createNewFile() {
+  const name = prompt('ตั้งชื่อไฟล์ใหม่ (เช่น player.0b):', 'script.0b');
+  if (!name) return;
+  const clean = name.endsWith('.0b') ? name : name + '.0b';
+  saveAll();
+  files[clean] = `def init():\n\t\nend\n`;
+  activeFile = clean;
+  editor.setValue(files[clean]);
+  saveAll();
+  renderUI();
+}
+
+function deleteFile(name) {
+  if (Object.keys(files).length <= 1) return;
+  delete files[name];
+  if (activeFile === name) activeFile = Object.keys(files)[0];
+  editor.setValue(files[activeFile]);
+  saveAll();
+  renderUI();
+}
+
 function insertText(txt) {
   if (!editor) return;
   editor.trigger('keyboard', 'type', { text: txt });
   editor.focus();
 }
+
 require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' } });
 require(['vs/editor/editor.main'], function () {
   monaco.languages.register({ id: 'zerob' });
@@ -80,34 +175,9 @@ require(['vs/editor/editor.main'], function () {
       ]
     }
   });
-  monaco.languages.setLanguageConfiguration('zerob', {
-    indentationRules: {
-      increaseIndentPattern: /^.*:\s*$/,
-      decreaseIndentPattern: /^\s*(end|elif|else)\b.*$/
-    },
-    onEnterRules: [
-      {
-        beforeText: /^.*:\s*$/,
-        action: { indentAction: monaco.languages.IndentAction.IndentOutdent, appendText: 'end' }
-      }
-    ]
-  });
+
   editor = monaco.editor.create(document.getElementById('container'), {
-    value: [
-      'use game.engine',
-      'use math.simd',
-      '',
-      'soa BulletPool:',
-      '\tpos: vec3',
-      '\tvel: vec3',
-      'end',
-      '',
-      'def main():',
-      '\ttick 1000hz as dt:',
-      '\t\t# พิมพ์ : แล้วกด Enter จะขึ้นย่อหน้า + ปิด end อัตโนมัติ',
-      '\tend',
-      'end'
-    ].join('\n'),
+    value: files[activeFile],
     language: 'zerob',
     theme: 'vs-dark',
     fontSize: 14,
@@ -116,6 +186,43 @@ require(['vs/editor/editor.main'], function () {
     automaticLayout: true,
     minimap: { enabled: false }
   });
+
+  // ดักจับปุ่ม Enter หลังเครื่องหมาย : เพื่อสร้าง 1 Tab + บรรทัด end อัตโนมัติ 100%
+  editor.onKeyDown((e) => {
+    if (e.keyCode === monaco.KeyCode.Enter) {
+      const model = editor.getModel();
+      const pos = editor.getPosition();
+      const lineText = model.getLineContent(pos.lineNumber);
+      const beforeCursor = lineText.substring(0, pos.column - 1);
+
+      if (/:\s*$/.test(beforeCursor)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const baseIndent = (lineText.match(/^\s*/) || [''])[0];
+        const innerIndent = baseIndent + '\t';
+        const insertStr = `\n${innerIndent}\n${baseIndent}end`;
+
+        editor.executeEdits('0b-auto-end', [{
+          range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column),
+          text: insertStr,
+          forceMoveMarkers: true
+        }]);
+
+        // ย้ายเคอร์เซอร์ไปอยู่ตรงกลางบรรทัดที่มี 1 Tab ทันที
+        editor.setPosition({
+          lineNumber: pos.lineNumber + 1,
+          column: innerIndent.length + 1
+        });
+      }
+    }
+  });
+
+  editor.onDidChangeModelContent(() => saveAll());
+  editor.onDidChangeCursorPosition((e) => {
+    document.getElementById('cursor-pos').textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column} • UTF-8`;
+  });
+
+  renderUI();
 });
 </script>
 </body>
