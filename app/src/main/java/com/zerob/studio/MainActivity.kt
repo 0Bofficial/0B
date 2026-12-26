@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -12,6 +13,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
+import java.io.File
 
 class MainActivity : Activity() {
     companion object {
@@ -22,6 +25,14 @@ class MainActivity : Activity() {
     private external fun getVscodeHtml(): String
     private lateinit var webView: WebView
 
+    private fun getProjectDir(): File {
+        val extDir = File(Environment.getExternalStorageDirectory(), "0B_Projects")
+        if (extDir.exists() || extDir.mkdirs()) return extDir
+        val appDir = File(getExternalFilesDir(null), "0B_Projects")
+        if (!appDir.exists()) appDir.mkdirs()
+        return appDir
+    }
+
     inner class AndroidBridge {
         @JavascriptInterface
         fun openKeyboard() {
@@ -30,6 +41,38 @@ class MainActivity : Activity() {
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
             }
+        }
+
+        @JavascriptInterface
+        fun saveProjectFile(fileName: String, content: String): String {
+            return try {
+                val dir = getProjectDir()
+                val file = File(dir, fileName)
+                file.writeText(content, Charsets.UTF_8)
+                "OK:${file.absolutePath}"
+            } catch (e: Exception) {
+                "ERR:${e.message}"
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteProjectFile(fileName: String) {
+            try {
+                val file = File(getProjectDir(), fileName)
+                if (file.exists()) file.delete()
+            } catch (_: Exception) {}
+        }
+
+        @JavascriptInterface
+        fun loadAllProjectFiles(): String {
+            val json = JSONObject()
+            try {
+                val dir = getProjectDir()
+                dir.listFiles()?.filter { it.isFile && it.name.endsWith(".0b") }?.forEach {
+                    json.put(it.name, it.readText(Charsets.UTF_8))
+                }
+            } catch (_: Exception) {}
+            return json.toString()
         }
     }
 

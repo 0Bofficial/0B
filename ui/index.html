@@ -8,7 +8,8 @@
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body { background: #1e1e1e; color: #d4d4d4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
   .titlebar { height: 26px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; flex-shrink: 0; }
-  .diag-badge { display: flex; gap: 8px; font-size: 11px; font-family: monospace; }
+  .diag-badge { display: flex; gap: 8px; font-size: 11px; font-family: monospace; align-items: center; }
+  .save-status { color: #4ec9b0; font-size: 11px; }
   .err-cnt { color: #f44747; font-weight: bold; }
   .warn-cnt { color: #cca700; font-weight: bold; }
 
@@ -28,7 +29,6 @@
   .tab { height: 100%; padding: 0 12px; background: #2d2d2d; color: #969696; display: flex; align-items: center; font-size: 12px; border-right: 1px solid #252526; gap: 6px; cursor: pointer; white-space: nowrap; }
   .tab.active { background: #1e1e1e; color: #ffffff; border-top: 1px solid #007acc; }
 
-  /* 60-120FPS Ultra-Fast Code Viewport */
   .code-viewport { flex: 1; display: flex; overflow: auto; position: relative; -webkit-overflow-scrolling: touch; transform: translateZ(0); will-change: scroll-position; }
   .gutter { width: 38px; background: #1e1e1e; color: #858585; font-family: monospace; font-size: 14px; line-height: 21px; padding: 8px 6px 8px 0; text-align: right; border-right: 1px solid #2b2b2b; flex-shrink: 0; user-select: none; }
   .code-stack { position: relative; flex: 1; min-width: 100%; min-height: 100%; }
@@ -45,7 +45,6 @@
   }
   .code-input.editing { pointer-events: auto; }
 
-  /* Syntax & Diagnostic Underlines */
   .kw { color: #569cd6; font-weight: bold; }
   .tp { color: #4ec9b0; }
   .fn { color: #dcdcaa; }
@@ -55,7 +54,6 @@
   .squiggly-err { text-decoration: underline wavy #f44747; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
   .squiggly-warn { text-decoration: underline wavy #cca700; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 
-  /* Floating Diagnostic Banner (Shows Error/Warning on current line) */
   .diag-toast {
     position: fixed; bottom: 38px; right: 10px; max-width: 75%;
     padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 11px;
@@ -64,7 +62,6 @@
   .diag-toast.err { background: #3a1d1d; color: #ff8080; border: 1px solid #f44747; }
   .diag-toast.warn { background: #363018; color: #ffe066; border: 1px solid #cca700; }
 
-  /* Roblox-Style Auto-Complete Popup */
   .ac-popup {
     position: fixed; bottom: 40px; left: 48px; width: 260px; max-height: 160px;
     background: #252526; border: 1px solid #454545; border-radius: 4px;
@@ -77,12 +74,14 @@
   .toolbar-mobile { height: 34px; background: #2d2d2d; display: flex; align-items: center; padding: 0 8px; gap: 6px; border-top: 1px solid #3c3c3c; overflow-x: auto; flex-shrink: 0; }
   .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: nowrap; cursor: pointer; }
   .key-btn.kb { background: #007acc; font-weight: bold; }
+  .key-btn.save { background: #2e7d32; font-weight: bold; }
 </style>
 </head>
 <body>
   <div class="titlebar">
     <span id="title-text">0B Studio — main.0b</span>
     <div class="diag-badge">
+      <span class="save-status" id="save-status"></span>
       <span class="err-cnt" id="err-cnt">✕ 0</span>
       <span class="warn-cnt" id="warn-cnt">⚠ 0</span>
     </div>
@@ -91,6 +90,7 @@
     <div class="activitybar">
       <div class="icon active" onclick="toggleSidebar()">📄</div>
       <div class="icon" onclick="createNewFile()">➕</div>
+      <div class="icon" onclick="manualSave()">💾</div>
       <div class="icon" onclick="enableEditAndKeyboard()">⌨️</div>
     </div>
     <div class="sidebar" id="sidebar">
@@ -114,6 +114,7 @@
     </div>
   </div>
   <div class="toolbar-mobile">
+    <button class="key-btn save" onclick="manualSave()">💾 Save</button>
     <button class="key-btn kb" onclick="enableEditAndKeyboard()">⌨️ KB</button>
     <button class="key-btn" onclick="lockScrollMode()">🔒 Scroll</button>
     <button class="key-btn" onclick="showAutoComplete()">💡 Hint</button>
@@ -131,38 +132,69 @@ const gutter = document.getElementById('gutter');
 const viewport = document.getElementById('viewport');
 const acPopup = document.getElementById('ac-popup');
 const diagToast = document.getElementById('diag-toast');
+const saveStatus = document.getElementById('save-status');
 
-let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
-  'main.0b': [
-    'use game.engine',
-    'use math.simd',
-    '',
-    'soa BulletPool:',
-    '\tpos: vec3',
-    '\tvel: vec3',
-    'end',
-    '',
-    'def main():',
-    '\tmut pool = BulletPool.alloc(1000)',
-    '\tpool.pos.x = 10.0',
-    'end'
-  ].join('\n')
-};
+function loadInitialFiles() {
+  let nativeFiles = {};
+  if (window.AndroidNative && window.AndroidNative.loadAllProjectFiles) {
+    try { nativeFiles = JSON.parse(window.AndroidNative.loadAllProjectFiles() || '{}'); } catch (_) {}
+  }
+  const localFiles = JSON.parse(localStorage.getItem('0b_files') || 'null') || {};
+  const merged = { ...localFiles, ...nativeFiles };
+  if (Object.keys(merged).length > 0) return merged;
+  return {
+    'main.0b': [
+      'use game.engine',
+      'use math.simd',
+      '',
+      'soa BulletPool:',
+      '\tpos: vec3',
+      '\tvel: vec3',
+      'end',
+      '',
+      'def main():',
+      '\tmut pool = BulletPool.alloc(1000)',
+      '\tpool.pos.x = 10.0',
+      'end'
+    ].join('\n')
+  };
+}
+
+let files = loadInitialFiles();
 let activeFile = Object.keys(files)[0];
 let saveTimer = null;
+let statusTimer = null;
 let acItems = [];
-let lineDiagnostics = {}; // lineIndex -> { type: 'err'|'warn', msg: string, tokens: Set }
+let acReplaceLen = 0;
+let lineDiagnostics = {};
 
 const KEYWORDS = new Set(['def','if','elif','else','for','vec','in','while','struct','impl','soa','match','return','use','mut','inline','tick','end','as','true','false','self','Self']);
 const BUILTINS = new Set(['i32','i64','f32','f64','bool','str','vec2','vec3','vec4','mat4','math','game','print','alloc','new','len']);
 
-function saveAllNow() {
+function showSavedBadge(msg) {
+  saveStatus.textContent = msg;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { saveStatus.textContent = ''; }, 1800);
+}
+
+function saveAllNow(notify = false) {
   files[activeFile] = input.value;
   localStorage.setItem('0b_files', JSON.stringify(files));
+  if (window.AndroidNative && window.AndroidNative.saveProjectFile) {
+    const res = window.AndroidNative.saveProjectFile(activeFile, input.value);
+    if (notify) showSavedBadge(res.startsWith('OK:') ? `✓ Saved ${activeFile}` : '✓ Saved (Local)');
+  } else if (notify) {
+    showSavedBadge(`✓ Saved ${activeFile}`);
+  }
 }
+
+function manualSave() {
+  saveAllNow(true);
+}
+
 function saveDebounced() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveAllNow, 500);
+  saveTimer = setTimeout(() => saveAllNow(false), 400);
 }
 
 // 0B Static Analyzer: Red (Syntax Errors) & Yellow (unknow global / un use)
@@ -176,7 +208,6 @@ function analyze0BCode(code) {
     if (token) diags[lineIdx].tokens.push({ token, type });
   };
 
-  // Collect cross-file globals (def, struct, soa)
   const crossGlobals = new Set(BUILTINS);
   Object.entries(files).forEach(([fname, fcode]) => {
     if (fname === activeFile) return;
@@ -186,23 +217,20 @@ function analyze0BCode(code) {
   });
 
   const blockStack = [];
-  const declaredVars = new Map(); // name -> { line, used, kind }
+  const declaredVars = new Map();
   const structFields = new Set();
 
-  // Pass 1: Syntax & Declarations
   lines.forEach((rawLine, idx) => {
     const clean = rawLine.replace(/#.*$/, '');
     const trimmed = clean.trim();
     if (!trimmed) return;
 
-    // Unclosed quotes or parens
     const quoteCount = (clean.match(/"/g) || []).length;
     if (quoteCount % 2 !== 0) addDiag(idx, 'err', 'Syntax Error: เครื่องหมายคำพูด " ยังไม่ปิด');
     const openP = (clean.match(/\(/g) || []).length;
     const closeP = (clean.match(/\)/g) || []).length;
     if (openP !== closeP) addDiag(idx, 'err', 'Syntax Error: วงเล็บ ( ) เปิด-ปิดไม่ครบ');
 
-    // Block openers requiring ':'
     const blockMatch = trimmed.match(/^(def|if|elif|else|for|vec\s+for|while|struct|impl|soa|tick)\b/);
     if (blockMatch) {
       if (!trimmed.endsWith(':')) {
@@ -219,7 +247,6 @@ function analyze0BCode(code) {
       }
     }
 
-    // Track `use module.item`
     const useMatch = trimmed.match(/^use\s+([a-zA-Z_]\w*)(?:\.([a-zA-Z_]\w*))?/);
     if (useMatch) {
       crossGlobals.add(useMatch[1]);
@@ -227,16 +254,14 @@ function analyze0BCode(code) {
       return;
     }
 
-    // Track struct / soa / def names
     const topDecl = trimmed.match(/^(?:def|struct|soa)\s+([a-zA-Z_]\w*)/);
     if (topDecl) {
       crossGlobals.add(topDecl[1]);
       if (topDecl[1] !== 'main') {
-        declaredVars.set(topDecl[1], { line: idx, used: false, isFunc: trimmed.startsWith('def') });
+        declaredVars.set(topDecl[1], { line: idx, used: false });
       }
     }
 
-    // Track function params & for-loop vars
     const fnParams = trimmed.match(/^def\s+[a-zA-Z_]\w*\s*\(([^)]*)\)/);
     if (fnParams && fnParams[1].trim()) {
       fnParams[1].split(',').forEach(p => {
@@ -247,13 +272,11 @@ function analyze0BCode(code) {
     const forVar = trimmed.match(/^(?:vec\s+)?for\s+([a-zA-Z_]\w*)\s+in\b/);
     if (forVar) declaredVars.set(forVar[1], { line: idx, used: false });
 
-    // Track struct/soa field declarations (`pos: vec3`)
     if (blockStack.length > 0 && (blockStack[blockStack.length - 1].kw === 'struct' || blockStack[blockStack.length - 1].kw === 'soa')) {
       const fld = trimmed.match(/^([a-zA-Z_]\w*)\s*:/);
       if (fld) { structFields.add(fld[1]); return; }
     }
 
-    // Track local variable declarations (`mut x = ...` or `x = ...` or `x: f32 = ...`)
     const varDecl = trimmed.match(/^(?:mut\s+)?([a-zA-Z_]\w*)(?:\s*:\s*[a-zA-Z0-9_]+)?\s*=(?!=)/);
     if (varDecl && !KEYWORDS.has(varDecl[1])) {
       if (!declaredVars.has(varDecl[1])) {
@@ -262,12 +285,10 @@ function analyze0BCode(code) {
     }
   });
 
-  // Unclosed blocks -> Red Error on opener line
   blockStack.forEach(b => {
     addDiag(b.line, 'err', `Syntax Error: บล็อก '${b.kw}' ยังไม่ปิด 'end'`, b.kw);
   });
 
-  // Pass 2: Check identifier usages -> 'unknow global' & mark used vars
   lines.forEach((rawLine, idx) => {
     const clean = rawLine.replace(/#.*$/, '').replace(/".*?"/g, '""');
     const trimmed = clean.trim();
@@ -279,9 +300,8 @@ function analyze0BCode(code) {
       const name = m[1];
       const charBefore = clean[m.index - 1];
       if (KEYWORDS.has(name) || BUILTINS.has(name) || structFields.has(name)) continue;
-      if (charBefore === '.') continue; // property access like .pos or .alloc
+      if (charBefore === '.') continue;
 
-      // Skip declaration site itself
       const isDeclHere = declaredVars.has(name) && declaredVars.get(name).line === idx &&
         new RegExp(`^(?:def|struct|soa|mut|for|vec\\s+for)?\\s*${name}\\b`).test(trimmed);
       if (isDeclHere) continue;
@@ -294,7 +314,6 @@ function analyze0BCode(code) {
     }
   });
 
-  // Pass 3: Unused variables -> 'un use "ตัวแปร"'
   declaredVars.forEach((info, name) => {
     if (!info.used) {
       addDiag(info.line, 'warn', `un use "${name}"`, name);
@@ -304,7 +323,6 @@ function analyze0BCode(code) {
   return diags;
 }
 
-// 60-120FPS Instant Syntax Highlighter + Error/Warning Squigglies
 function syncEditor() {
   const code = input.value;
   const lines = code.split('\n');
@@ -367,7 +385,6 @@ function updateDiagToast() {
   }
 }
 
-// แยก Scroll (ปัดนิ้ว) กับ Tap 1 ที (กดแก้ไข) เด็ดขาด 100%
 let touchStartX = 0, touchStartY = 0, isScrolling = false;
 
 viewport.addEventListener('touchstart', (e) => {
@@ -439,7 +456,7 @@ function renderUI() {
 }
 
 function switchFile(name) {
-  saveAllNow();
+  saveAllNow(false);
   activeFile = name;
   input.value = files[name];
   syncEditor();
@@ -450,11 +467,11 @@ function createNewFile() {
   const name = prompt('ตั้งชื่อไฟล์ใหม่ (เช่น player.0b):', 'script.0b');
   if (!name) return;
   const clean = name.endsWith('.0b') ? name : name + '.0b';
-  saveAllNow();
+  saveAllNow(false);
   files[clean] = 'def init():\n\t\nend\n';
   activeFile = clean;
   input.value = files[clean];
-  saveAllNow();
+  saveAllNow(true);
   syncEditor();
   renderUI();
 }
@@ -462,9 +479,12 @@ function createNewFile() {
 function deleteFile(name) {
   if (Object.keys(files).length <= 1) return;
   delete files[name];
+  if (window.AndroidNative && window.AndroidNative.deleteProjectFile) {
+    window.AndroidNative.deleteProjectFile(name);
+  }
   if (activeFile === name) activeFile = Object.keys(files)[0];
   input.value = files[activeFile];
-  saveAllNow();
+  saveAllNow(false);
   syncEditor();
   renderUI();
 }
@@ -479,14 +499,18 @@ function insertText(txt) {
   showAutoComplete();
 }
 
-const SNIPPETS = [
-  { label: 'def', type: 'Snippet', text: 'def name():\n\t\nend', offset: 4 },
-  { label: 'if', type: 'Snippet', text: 'if cond:\n\t\nend', offset: 3 },
-  { label: 'for', type: 'Snippet', text: 'for i in 0..10:\n\t\nend', offset: 4 },
-  { label: 'vec for', type: 'SIMD', text: 'vec for item in list:\n\t\nend', offset: 8 },
-  { label: 'soa', type: 'Struct', text: 'soa Pool:\n\tpos: vec3\nend', offset: 4 },
-  { label: 'struct', type: 'Struct', text: 'struct Data:\n\tval: f32\nend', offset: 7 },
-  { label: 'tick', type: 'Loop', text: 'tick 1000hz as dt:\n\t\nend', offset: 20 }
+// Smart Block Starters: กด i -> Enter -> ได้ "if " พร้อมตั้งเงื่อนไขทันที
+const BLOCK_STARTERS = [
+  { label: 'if', type: 'Condition', text: 'if ' },
+  { label: 'elif', type: 'Condition', text: 'elif ' },
+  { label: 'else', type: 'Branch', text: 'else:\n\t\nend', offset: 6 },
+  { label: 'def', type: 'Function', text: 'def ' },
+  { label: 'for', type: 'Loop', text: 'for ' },
+  { label: 'vec for', type: 'SIMD Loop', text: 'vec for ' },
+  { label: 'while', type: 'Loop', text: 'while ' },
+  { label: 'struct', type: 'Type', text: 'struct ' },
+  { label: 'soa', type: 'SOA Type', text: 'soa ' },
+  { label: 'tick', type: 'Game Loop', text: 'tick 1000hz as dt' }
 ];
 
 const DOT_MAP = {
@@ -511,11 +535,11 @@ function showAutoComplete() {
   const wordMatch = before.match(/([a-zA-Z_]\w*)$/);
 
   acItems = [];
-  let replaceLen = 0;
+  acReplaceLen = 0;
 
   if (dotMatch) {
     const obj = dotMatch[1], partial = dotMatch[2].toLowerCase();
-    replaceLen = dotMatch[2].length;
+    acReplaceLen = dotMatch[2].length;
     const pool = DOT_MAP[obj] || [
       { label: 'alloc()', type: 'Method', text: 'alloc(1000)' },
       { label: 'x', type: 'f32', text: 'x' },
@@ -527,7 +551,7 @@ function showAutoComplete() {
     acItems = pool.filter(x => x.label.toLowerCase().startsWith(partial));
   } else if (wordMatch) {
     const partial = wordMatch[1].toLowerCase();
-    replaceLen = wordMatch[1].length;
+    acReplaceLen = wordMatch[1].length;
     const allCode = Object.values(files).join('\n') + '\n' + input.value;
     const dyn = [];
     const seen = new Set();
@@ -536,9 +560,9 @@ function showAutoComplete() {
     while ((m = r.exec(allCode)) !== null) {
       if (!seen.has(m[1])) { seen.add(m[1]); dyn.push({ label: m[1], type: 'Symbol', text: m[1] }); }
     }
-    const kws = ['elif','else','while','match','return','use','mut','inline','end','vec3','f32','i32','bool']
+    const kws = ['in','match','return','use','mut','inline','end','vec3','f32','i32','bool','true','false']
       .map(k => ({ label: k, type: 'Keyword', text: k }));
-    acItems = [...SNIPPETS, ...dyn, ...kws].filter(x => x.label.toLowerCase().startsWith(partial));
+    acItems = [...BLOCK_STARTERS, ...dyn, ...kws].filter(x => x.label.toLowerCase().startsWith(partial));
   }
 
   if (acItems.length === 0) {
@@ -551,7 +575,7 @@ function showAutoComplete() {
     const div = document.createElement('div');
     div.className = 'ac-item' + (idx === 0 ? ' selected' : '');
     div.innerHTML = `<span>${item.label}</span><span class="ac-type">${item.type}</span>`;
-    div.onmousedown = (e) => { e.preventDefault(); applyAutoComplete(item, replaceLen); };
+    div.onmousedown = (e) => { e.preventDefault(); applyAutoComplete(item, acReplaceLen); };
     acPopup.appendChild(div);
   });
   acPopup.style.display = 'block';
@@ -569,23 +593,45 @@ function applyAutoComplete(item, replaceLen) {
   input.focus();
 }
 
+// 2-Step Enter Flow:
+// Step 1: ถ้าเมนู Auto-Complete เปิดอยู่ กด Enter จะเลือกคำนั้นทันที (เช่น i -> Enter -> "if ")
+// Step 2: พอตั้งเงื่อนไขเสร็จแล้วกด Enter (เช่น "if x > 0") จะเติม ":" + ขึ้นบรรทัดใหม่ 1 Tab + "end" ให้อัตโนมัติ!
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
+    if (acPopup.style.display === 'block' && acItems.length > 0) {
+      e.preventDefault();
+      applyAutoComplete(acItems[0], acReplaceLen);
+      return;
+    }
+
     const pos = input.selectionStart;
     const before = input.value.substring(0, pos);
     const lineStart = before.lastIndexOf('\n') + 1;
     const currentLine = before.substring(lineStart);
+    const trimmed = currentLine.trim();
+    const baseIndent = (currentLine.match(/^\s*/) || [''])[0];
+    const innerIndent = baseIndent + '\t';
 
+    // กรณี 1: ลงท้ายด้วย : อยู่แล้ว
     if (/:\s*$/.test(currentLine)) {
       e.preventDefault();
-      const baseIndent = (currentLine.match(/^\s*/) || [''])[0];
-      const innerIndent = baseIndent + '\t';
       const insertStr = `\n${innerIndent}\n${baseIndent}end`;
       input.value = before + insertStr + input.value.substring(input.selectionEnd);
       input.selectionStart = input.selectionEnd = pos + 1 + innerIndent.length;
-      acPopup.style.display = 'none';
       syncEditor();
       saveDebounced();
+      return;
+    }
+
+    // กรณี 2: บรรทัดขึ้นต้นด้วย if / def / for / vec for / while / struct / soa / impl / tick และตั้งเงื่อนไข/ชื่อเสร็จแล้ว (ยังไม่มี :)
+    if (/^(?:if|def|for|vec\s+for|while|struct|soa|impl|tick)\s+.+$/.test(trimmed)) {
+      e.preventDefault();
+      const insertStr = `:\n${innerIndent}\n${baseIndent}end`;
+      input.value = before + insertStr + input.value.substring(input.selectionEnd);
+      input.selectionStart = input.selectionEnd = pos + 2 + innerIndent.length;
+      syncEditor();
+      saveDebounced();
+      return;
     }
   }
 });
