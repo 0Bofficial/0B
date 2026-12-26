@@ -83,9 +83,14 @@ let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
 };
 let activeFile = Object.keys(files)[0];
 
-function saveAll() {
+let saveTimer = null;
+function saveAllNow() {
   if (editor && activeFile) files[activeFile] = editor.getValue();
   localStorage.setItem('0b_files', JSON.stringify(files));
+}
+function saveAll() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveAllNow, 500);
 }
 
 function forceKeyboard() {
@@ -130,7 +135,7 @@ function renderUI() {
 }
 
 function switchFile(name) {
-  saveAll();
+  saveAllNow();
   activeFile = name;
   editor.setValue(files[name]);
 
@@ -149,7 +154,7 @@ function switchFile(name) {
     if (e.touches.length === 1) {
       const dx = Math.abs(e.touches[0].clientX - startX);
       const dy = Math.abs(e.touches[0].clientY - startY);
-      if (dx > 8 || dy > 8) {
+      if (!isDragging && (dx > 8 || dy > 8)) {
         isDragging = true;
         editor.updateOptions({ readOnly: true });
       }
@@ -194,7 +199,7 @@ function createNewFile() {
     if (e.touches.length === 1) {
       const dx = Math.abs(e.touches[0].clientX - startX);
       const dy = Math.abs(e.touches[0].clientY - startY);
-      if (dx > 8 || dy > 8) {
+      if (!isDragging && (dx > 8 || dy > 8)) {
         isDragging = true;
         editor.updateOptions({ readOnly: true });
       }
@@ -236,7 +241,7 @@ function deleteFile(name) {
     if (e.touches.length === 1) {
       const dx = Math.abs(e.touches[0].clientX - startX);
       const dy = Math.abs(e.touches[0].clientY - startY);
-      if (dx > 8 || dy > 8) {
+      if (!isDragging && (dx > 8 || dy > 8)) {
         isDragging = true;
         editor.updateOptions({ readOnly: true });
       }
@@ -468,6 +473,18 @@ require(['vs/editor/editor.main'], function () {
     automaticLayout: true,
     minimap: { enabled: false },
     readOnly: true,
+    cursorBlinking: 'solid',
+    cursorSmoothCaretAnimation: 'off',
+    smoothScrolling: false,
+    renderLineHighlight: 'none',
+    occurrencesHighlight: 'off',
+    selectionHighlight: false,
+    renderWhitespace: 'none',
+    folding: false,
+    glyphMargin: false,
+    lineDecorationsWidth: 6,
+    lineNumbersMinChars: 3,
+    scrollbar: { useShadows: false, verticalScrollbarSize: 6, horizontalScrollbarSize: 6 },
     quickSuggestions: { other: true, comments: false, strings: false },
     suggestOnTriggerCharacters: true,
     acceptSuggestionOnEnter: 'on',
@@ -529,7 +546,7 @@ require(['vs/editor/editor.main'], function () {
     if (e.touches.length === 1) {
       const dx = Math.abs(e.touches[0].clientX - startX);
       const dy = Math.abs(e.touches[0].clientY - startY);
-      if (dx > 8 || dy > 8) {
+      if (!isDragging && (dx > 8 || dy > 8)) {
         isDragging = true;
         editor.updateOptions({ readOnly: true });
       }
