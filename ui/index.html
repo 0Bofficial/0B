@@ -5,30 +5,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>0B Studio</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-  body { background: #1e1e1e; color: #cccccc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-  .titlebar { height: 26px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; }
-  .main { flex: 1; display: flex; overflow: hidden; }
-  .activitybar { width: 42px; background: #333333; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 14px; border-right: 1px solid #252526; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #1e1e1e; color: #d4d4d4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+  .titlebar { height: 26px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; flex-shrink: 0; }
+  .main { flex: 1; display: flex; overflow: hidden; position: relative; }
+  .activitybar { width: 40px; background: #333333; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 14px; border-right: 1px solid #252526; flex-shrink: 0; }
   .icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: #858585; font-size: 15px; cursor: pointer; }
   .icon.active { color: #ffffff; border-left: 2px solid #007acc; }
-  .sidebar { width: 175px; background: #252526; border-right: 1px solid #1e1e1e; display: flex; flex-direction: column; }
+  .sidebar { width: 165px; background: #252526; border-right: 1px solid #1e1e1e; display: flex; flex-direction: column; flex-shrink: 0; }
   .sidebar-header { height: 28px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: bold; color: #bbbbbb; }
   .new-btn { background: none; border: none; color: #cccccc; font-size: 16px; cursor: pointer; padding: 0 4px; }
   .file-list { flex: 1; overflow-y: auto; padding: 4px; }
   .file-item { padding: 5px 8px; font-size: 12px; border-radius: 3px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
   .file-item.active { background: #37373d; color: #ffffff; }
   .del-btn { color: #858585; font-size: 11px; padding: 0 4px; }
-  .editor-area { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; min-width: 0; }
-  .tabs { height: 30px; background: #252526; display: flex; align-items: center; overflow-x: auto; border-bottom: 1px solid #1e1e1e; }
+  .editor-area { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; min-width: 0; position: relative; }
+  .tabs { height: 28px; background: #252526; display: flex; align-items: center; overflow-x: auto; border-bottom: 1px solid #1e1e1e; flex-shrink: 0; }
   .tab { height: 100%; padding: 0 12px; background: #2d2d2d; color: #969696; display: flex; align-items: center; font-size: 12px; border-right: 1px solid #252526; gap: 6px; cursor: pointer; white-space: nowrap; }
   .tab.active { background: #1e1e1e; color: #ffffff; border-top: 1px solid #007acc; }
-  #container { flex: 1; width: 100%; }
-  .toolbar-mobile { height: 34px; background: #2d2d2d; display: flex; align-items: center; padding: 0 8px; gap: 6px; border-top: 1px solid #3c3c3c; overflow-x: auto; }
+
+  /* 60-120FPS Ultra-Fast Code Viewport */
+  .code-viewport { flex: 1; display: flex; overflow: auto; position: relative; -webkit-overflow-scrolling: touch; transform: translateZ(0); will-change: scroll-position; }
+  .gutter { width: 38px; background: #1e1e1e; color: #858585; font-family: monospace; font-size: 14px; line-height: 21px; padding: 8px 6px 8px 0; text-align: right; border-right: 1px solid #2b2b2b; flex-shrink: 0; user-select: none; }
+  .code-stack { position: relative; flex: 1; min-width: 100%; min-height: 100%; }
+  .code-highlight, .code-input {
+    position: absolute; top: 0; left: 0; width: 100%; min-height: 100%;
+    font-family: monospace; font-size: 14px; line-height: 21px; tab-size: 4; -moz-tab-size: 4;
+    padding: 8px 12px; white-space: pre; border: none; outline: none; margin: 0;
+  }
+  .code-highlight { pointer-events: none; color: #d4d4d4; z-index: 1; }
+  .code-input {
+    background: transparent; color: transparent; caret-color: #ffffff;
+    resize: none; overflow: hidden; z-index: 2; user-select: text;
+    pointer-events: none; /* ล็อกไว้ตอนเลื่อนจอ เพื่อไม่ให้คีย์บอร์ดเด้ง */
+  }
+  .code-input.editing { pointer-events: auto; }
+
+  /* Syntax Colors */
+  .kw { color: #569cd6; font-weight: bold; }
+  .tp { color: #4ec9b0; }
+  .fn { color: #dcdcaa; }
+  .str { color: #ce9178; }
+  .num { color: #b5cea8; }
+  .cmt { color: #6a9955; }
+
+  /* Roblox-Style Auto-Complete Popup */
+  .ac-popup {
+    position: fixed; bottom: 40px; left: 48px; width: 260px; max-height: 160px;
+    background: #252526; border: 1px solid #454545; border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5); overflow-y: auto; z-index: 50; display: none;
+  }
+  .ac-item { padding: 5px 10px; font-size: 12px; font-family: monospace; display: flex; justify-content: space-between; cursor: pointer; border-bottom: 1px solid #2d2d2d; }
+  .ac-item.selected, .ac-item:active { background: #04395e; color: #ffffff; }
+  .ac-type { color: #858585; font-size: 10px; }
+
+  .toolbar-mobile { height: 34px; background: #2d2d2d; display: flex; align-items: center; padding: 0 8px; gap: 6px; border-top: 1px solid #3c3c3c; overflow-x: auto; flex-shrink: 0; }
   .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: nowrap; cursor: pointer; }
   .key-btn.kb { background: #007acc; font-weight: bold; }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
 </head>
 <body>
   <div class="titlebar">
@@ -37,9 +71,9 @@
   </div>
   <div class="main">
     <div class="activitybar">
-      <div class="icon active" onclick="toggleSidebar()" title="Explorer">📄</div>
-      <div class="icon" onclick="createNewFile()" title="New File">➕</div>
-      <div class="icon" onclick="forceKeyboard()" title="Keyboard">⌨️</div>
+      <div class="icon active" onclick="toggleSidebar()">📄</div>
+      <div class="icon" onclick="createNewFile()">➕</div>
+      <div class="icon" onclick="enableEditAndKeyboard()">⌨️</div>
     </div>
     <div class="sidebar" id="sidebar">
       <div class="sidebar-header">
@@ -50,12 +84,20 @@
     </div>
     <div class="editor-area">
       <div class="tabs" id="tabs"></div>
-      <div id="container"></div>
+      <div class="code-viewport" id="viewport">
+        <div class="gutter" id="gutter">1</div>
+        <div class="code-stack" id="code-stack">
+          <pre class="code-highlight" id="highlight"></pre>
+          <textarea class="code-input" id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        </div>
+      </div>
+      <div class="ac-popup" id="ac-popup"></div>
     </div>
   </div>
   <div class="toolbar-mobile">
-    <button class="key-btn kb" onclick="forceKeyboard()">⌨️ KB</button>
-    <button class="key-btn" onclick="triggerSuggest()">💡 Hint</button>
+    <button class="key-btn kb" onclick="enableEditAndKeyboard()">⌨️ KB</button>
+    <button class="key-btn" onclick="lockScrollMode()">🔒 Scroll</button>
+    <button class="key-btn" onclick="showAutoComplete()">💡 Hint</button>
     <button class="key-btn" onclick="insertText('\t')">TAB</button>
     <button class="key-btn" onclick="insertText(':')">:</button>
     <button class="key-btn" onclick="insertText('.')">.</button>
@@ -64,7 +106,12 @@
   </div>
 
 <script>
-let editor;
+const input = document.getElementById('code-input');
+const highlight = document.getElementById('highlight');
+const gutter = document.getElementById('gutter');
+const viewport = document.getElementById('viewport');
+const acPopup = document.getElementById('ac-popup');
+
 let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
   'main.0b': [
     'use game.engine',
@@ -82,34 +129,93 @@ let files = JSON.parse(localStorage.getItem('0b_files') || 'null') || {
   ].join('\n')
 };
 let activeFile = Object.keys(files)[0];
-
 let saveTimer = null;
+let acItems = [];
+let acIndex = 0;
+
 function saveAllNow() {
-  if (editor && activeFile) files[activeFile] = editor.getValue();
+  files[activeFile] = input.value;
   localStorage.setItem('0b_files', JSON.stringify(files));
 }
-function saveAll() {
+function saveDebounced() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveAllNow, 500);
 }
 
-function forceKeyboard() {
-  if (editor) editor.updateOptions({ readOnly: false });
-  if (editor) editor.focus();
+// 60-120FPS Instant Syntax Highlighter & Auto-Sizer
+function syncEditor() {
+  const code = input.value;
+  const lines = code.split('\n');
+
+  // Update Line Numbers
+  let nums = '';
+  for (let i = 1; i <= lines.length; i++) nums += i + '\n';
+  gutter.textContent = nums;
+
+  // Escape HTML & Colorize
+  let esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  esc = esc
+    .replace(/(#.*$)/gm, '<span class="cmt">$1</span>')
+    .replace(/(".*?")/g, '<span class="str">$1</span>')
+    .replace(/\b(def|if|elif|else|for|vec|in|while|struct|impl|soa|match|return|use|mut|inline|tick|end|as|true|false)\b/g, '<span class="kw">$1</span>')
+    .replace(/\b(i32|i64|f32|f64|bool|str|vec2|vec3|vec4|mat4|Self)\b/g, '<span class="tp">$1</span>')
+    .replace(/\b([a-zA-Z_]\w*)(?=\s*\()/g, '<span class="fn">$1</span>')
+    .replace(/\b(\d+(?:\.\d+)?(?:hz)?)\b/g, '<span class="num">$1</span>');
+
+  highlight.innerHTML = esc + '\n';
+
+  // Expand stack so viewport scrolls natively at 60-120fps
+  const stack = document.getElementById('code-stack');
+  stack.style.width = Math.max(viewport.clientWidth - 38, highlight.scrollWidth + 24) + 'px';
+  stack.style.height = Math.max(viewport.clientHeight, highlight.scrollHeight + 24) + 'px';
+}
+
+// แยก Scroll (ปัดนิ้ว) กับ Tap 1 ที (กดแก้ไข) เด็ดขาด 100%
+let touchStartX = 0, touchStartY = 0, isScrolling = false;
+
+viewport.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    isScrolling = false;
+  }
+}, { passive: true });
+
+viewport.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1 && !isScrolling) {
+    const dx = Math.abs(e.touches[0].clientX - touchStartX);
+    const dy = Math.abs(e.touches[0].clientY - touchStartY);
+    if (dx > 6 || dy > 6) {
+      isScrolling = true;
+      lockScrollMode();
+    }
+  }
+}, { passive: true });
+
+viewport.addEventListener('touchend', (e) => {
+  if (!isScrolling && e.changedTouches.length === 1) {
+    enableEditAndKeyboard();
+  }
+});
+
+function lockScrollMode() {
+  input.classList.remove('editing');
+  input.blur();
+  acPopup.style.display = 'none';
+}
+
+function enableEditAndKeyboard() {
+  input.classList.add('editing');
+  input.focus();
   if (window.AndroidNative && window.AndroidNative.openKeyboard) {
     window.AndroidNative.openKeyboard();
   }
 }
 
-function triggerSuggest() {
-  if (!editor) return;
-  editor.focus();
-  editor.trigger('keyboard', 'editor.action.triggerSuggest', {});
-}
-
 function toggleSidebar() {
   const sb = document.getElementById('sidebar');
   sb.style.display = sb.style.display === 'none' ? 'flex' : 'none';
+  syncEditor();
 }
 
 function renderUI() {
@@ -137,40 +243,8 @@ function renderUI() {
 function switchFile(name) {
   saveAllNow();
   activeFile = name;
-  editor.setValue(files[name]);
-
-  const containerEl = document.getElementById("container");
-  let startX = 0, startY = 0, isDragging = false;
-
-  containerEl.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 1) {
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      isDragging = false;
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchmove", (e) => {
-    if (e.touches.length === 1) {
-      const dx = Math.abs(e.touches[0].clientX - startX);
-      const dy = Math.abs(e.touches[0].clientY - startY);
-      if (!isDragging && (dx > 8 || dy > 8)) {
-        isDragging = true;
-        editor.updateOptions({ readOnly: true });
-      }
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchend", (e) => {
-    if (!isDragging && e.changedTouches.length === 1) {
-      editor.updateOptions({ readOnly: false });
-      editor.focus();
-      if (window.AndroidNative && window.AndroidNative.openKeyboard) {
-        window.AndroidNative.openKeyboard();
-      }
-    }
-  });
-
+  input.value = files[name];
+  syncEditor();
   renderUI();
 }
 
@@ -178,44 +252,12 @@ function createNewFile() {
   const name = prompt('ตั้งชื่อไฟล์ใหม่ (เช่น player.0b):', 'script.0b');
   if (!name) return;
   const clean = name.endsWith('.0b') ? name : name + '.0b';
-  saveAll();
-  files[clean] = `def init():\n\t\nend\n`;
+  saveAllNow();
+  files[clean] = 'def init():\n\t\nend\n';
   activeFile = clean;
-  editor.setValue(files[clean]);
-  saveAll();
-
-  const containerEl = document.getElementById("container");
-  let startX = 0, startY = 0, isDragging = false;
-
-  containerEl.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 1) {
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      isDragging = false;
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchmove", (e) => {
-    if (e.touches.length === 1) {
-      const dx = Math.abs(e.touches[0].clientX - startX);
-      const dy = Math.abs(e.touches[0].clientY - startY);
-      if (!isDragging && (dx > 8 || dy > 8)) {
-        isDragging = true;
-        editor.updateOptions({ readOnly: true });
-      }
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchend", (e) => {
-    if (!isDragging && e.changedTouches.length === 1) {
-      editor.updateOptions({ readOnly: false });
-      editor.focus();
-      if (window.AndroidNative && window.AndroidNative.openKeyboard) {
-        window.AndroidNative.openKeyboard();
-      }
-    }
-  });
-
+  input.value = files[clean];
+  saveAllNow();
+  syncEditor();
   renderUI();
 }
 
@@ -223,348 +265,145 @@ function deleteFile(name) {
   if (Object.keys(files).length <= 1) return;
   delete files[name];
   if (activeFile === name) activeFile = Object.keys(files)[0];
-  editor.setValue(files[activeFile]);
-  saveAll();
-
-  const containerEl = document.getElementById("container");
-  let startX = 0, startY = 0, isDragging = false;
-
-  containerEl.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 1) {
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      isDragging = false;
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchmove", (e) => {
-    if (e.touches.length === 1) {
-      const dx = Math.abs(e.touches[0].clientX - startX);
-      const dy = Math.abs(e.touches[0].clientY - startY);
-      if (!isDragging && (dx > 8 || dy > 8)) {
-        isDragging = true;
-        editor.updateOptions({ readOnly: true });
-      }
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchend", (e) => {
-    if (!isDragging && e.changedTouches.length === 1) {
-      editor.updateOptions({ readOnly: false });
-      editor.focus();
-      if (window.AndroidNative && window.AndroidNative.openKeyboard) {
-        window.AndroidNative.openKeyboard();
-      }
-    }
-  });
-
+  input.value = files[activeFile];
+  saveAllNow();
+  syncEditor();
   renderUI();
 }
 
 function insertText(txt) {
-  if (!editor) return;
-  editor.trigger('keyboard', 'type', { text: txt });
-  editor.focus();
+  enableEditAndKeyboard();
+  const s = input.selectionStart, e = input.selectionEnd;
+  input.value = input.value.substring(0, s) + txt + input.value.substring(e);
+  input.selectionStart = input.selectionEnd = s + txt.length;
+  syncEditor();
+  saveDebounced();
+  showAutoComplete();
 }
 
-// สแกนตัวแปร ฟังก์ชัน และ Struct ทั้งโปรเจกต์เพื่อใช้ทำ Auto-Complete แบบ Roblox Studio
-function scanProjectSymbols(allCode) {
-  const symbols = new Map();
-  const fnRegex = /\bdef\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)/g;
-  const structRegex = /\b(struct|soa)\s+([a-zA-Z_]\w*)\s*:/g;
-  const varRegex = /^\s*(?:mut\s+)?([a-zA-Z_]\w*)(?:\s*:\s*([a-zA-Z0-9_]+))?\s*=/gm;
+// Roblox Studio-Style Auto-Complete Engine
+const SNIPPETS = [
+  { label: 'def', type: 'Snippet', text: 'def name():\n\t\nend', offset: 4 },
+  { label: 'if', type: 'Snippet', text: 'if cond:\n\t\nend', offset: 3 },
+  { label: 'for', type: 'Snippet', text: 'for i in 0..10:\n\t\nend', offset: 4 },
+  { label: 'vec for', type: 'SIMD', text: 'vec for item in list:\n\t\nend', offset: 8 },
+  { label: 'soa', type: 'Struct', text: 'soa Pool:\n\tpos: vec3\nend', offset: 4 },
+  { label: 'struct', type: 'Struct', text: 'struct Data:\n\tval: f32\nend', offset: 7 },
+  { label: 'tick', type: 'Loop', text: 'tick 1000hz as dt:\n\t\nend', offset: 20 }
+];
 
-  let m;
-  while ((m = fnRegex.exec(allCode)) !== null) {
-    symbols.set(m[1], { kind: 'Function', detail: `def ${m[1]}(${m[2]})`, insert: `${m[1]}($1)` });
-  }
-  while ((m = structRegex.exec(allCode)) !== null) {
-    symbols.set(m[2], { kind: 'Struct', detail: `${m[1]} ${m[2]}`, insert: m[2] });
-  }
-  while ((m = varRegex.exec(allCode)) !== null) {
-    if (!symbols.has(m[1])) {
-      symbols.set(m[1], { kind: 'Variable', detail: m[2] ? `var: ${m[2]}` : 'local variable', insert: m[1] });
+const DOT_MAP = {
+  'math': [
+    { label: 'simd', type: 'Module', text: 'simd' },
+    { label: 'sin()', type: 'Fn', text: 'sin()' },
+    { label: 'cos()', type: 'Fn', text: 'cos()' },
+    { label: 'sqrt()', type: 'Fn', text: 'sqrt()' },
+    { label: 'lerp()', type: 'Fn', text: 'lerp()' }
+  ],
+  'game': [
+    { label: 'engine', type: 'Module', text: 'engine' },
+    { label: 'window', type: 'Module', text: 'window' },
+    { label: 'input', type: 'Module', text: 'input' }
+  ]
+};
+
+function showAutoComplete() {
+  const pos = input.selectionStart;
+  const before = input.value.substring(0, pos);
+  const dotMatch = before.match(/([a-zA-Z_]\w*)\.([a-zA-Z_]*)$/);
+  const wordMatch = before.match(/([a-zA-Z_]\w*)$/);
+
+  acItems = [];
+  let replaceLen = 0;
+
+  if (dotMatch) {
+    const obj = dotMatch[1], partial = dotMatch[2].toLowerCase();
+    replaceLen = dotMatch[2].length;
+    const pool = DOT_MAP[obj] || [
+      { label: 'alloc()', type: 'Method', text: 'alloc(1000)' },
+      { label: 'x', type: 'f32', text: 'x' },
+      { label: 'y', type: 'f32', text: 'y' },
+      { label: 'z', type: 'f32', text: 'z' },
+      { label: 'length()', type: 'Fn', text: 'length()' },
+      { label: 'normalize()', type: 'Fn', text: 'normalize()' }
+    ];
+    acItems = pool.filter(x => x.label.toLowerCase().startsWith(partial));
+  } else if (wordMatch) {
+    const partial = wordMatch[1].toLowerCase();
+    replaceLen = wordMatch[1].length;
+    const allCode = Object.values(files).join('\n') + '\n' + input.value;
+    const dyn = [];
+    const seen = new Set();
+    let m;
+    const r = /\b(?:def|struct|soa|mut)\s+([a-zA-Z_]\w*)/g;
+    while ((m = r.exec(allCode)) !== null) {
+      if (!seen.has(m[1])) { seen.add(m[1]); dyn.push({ label: m[1], type: 'Symbol', text: m[1] }); }
     }
+    const kws = ['elif','else','while','match','return','use','mut','inline','end','vec3','f32','i32','bool']
+      .map(k => ({ label: k, type: 'Keyword', text: k }));
+    acItems = [...SNIPPETS, ...dyn, ...kws].filter(x => x.label.toLowerCase().startsWith(partial));
   }
-  return symbols;
+
+  if (acItems.length === 0) {
+    acPopup.style.display = 'none';
+    return;
+  }
+
+  acIndex = 0;
+  acPopup.innerHTML = '';
+  acItems.slice(0, 8).forEach((item, idx) => {
+    const div = document.createElement('div');
+    div.className = 'ac-item' + (idx === 0 ? ' selected' : '');
+    div.innerHTML = `<span>${item.label}</span><span class="ac-type">${item.type}</span>`;
+    div.onmousedown = (e) => { e.preventDefault(); applyAutoComplete(item, replaceLen); };
+    acPopup.appendChild(div);
+  });
+  acPopup.style.display = 'block';
 }
 
-require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' } });
-require(['vs/editor/editor.main'], function () {
-  monaco.languages.register({ id: 'zerob' });
-  monaco.languages.setMonarchTokensProvider('zerob', {
-    tokenizer: {
-      root: [
-        [/\b(def|if|elif|else|for|vec|in|while|struct|impl|soa|match|return|use|mut|inline|tick|end|as|true|false)\b/, 'keyword'],
-        [/\b(i32|i64|f32|f64|bool|str|vec2|vec3|vec4|mat4|Self)\b/, 'type'],
-        [/#.*$/, 'comment'],
-        [/".*?"/, 'string'],
-        [/\b\d+(\.\d+)?(hz)?\b/, 'number']
-      ]
+function applyAutoComplete(item, replaceLen) {
+  const pos = input.selectionStart;
+  const start = pos - replaceLen;
+  input.value = input.value.substring(0, start) + item.text + input.value.substring(pos);
+  const newPos = item.offset ? start + item.offset : start + item.text.length;
+  input.selectionStart = input.selectionEnd = newPos;
+  acPopup.style.display = 'none';
+  syncEditor();
+  saveDebounced();
+  input.focus();
+}
+
+// กด Enter หลัง : -> ขึ้นบรรทัดใหม่พร้อม 1 Tab + ปิด end อัตโนมัติ
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const pos = input.selectionStart;
+    const before = input.value.substring(0, pos);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const currentLine = before.substring(lineStart);
+
+    if (/:\s*$/.test(currentLine)) {
+      e.preventDefault();
+      const baseIndent = (currentLine.match(/^\s*/) || [''])[0];
+      const innerIndent = baseIndent + '\t';
+      const insertStr = `\n${innerIndent}\n${baseIndent}end`;
+      input.value = before + insertStr + input.value.substring(input.selectionEnd);
+      input.selectionStart = input.selectionEnd = pos + 1 + innerIndent.length;
+      acPopup.style.display = 'none';
+      syncEditor();
+      saveDebounced();
     }
-  });
-
-  // ระบบ Auto-Complete สไตล์ Roblox Studio (Trigger ทั้งตอนพิมพ์ตัวอักษรและเครื่องหมาย .)
-  monaco.languages.registerCompletionItemProvider('zerob', {
-    triggerCharacters: ['.', ':'],
-    provideCompletionItems: function (model, position) {
-      const word = model.getWordUntilPosition(position);
-      const range = {
-        startLineNumber: position.lineNumber,
-        endLineNumber: position.lineNumber,
-        startColumn: word.startColumn,
-        endColumn: word.endColumn
-      };
-      const lineBefore = model.getLineContent(position.lineNumber).substring(0, position.column - 1);
-
-      // 1. Dot-Completion (พิมพ์จุด . หลังโมดูลหรือตัวแปร)
-      if (/\bmath\.$/.test(lineBefore)) {
-        return {
-          suggestions: [
-            { label: 'simd', kind: monaco.languages.CompletionItemKind.Module, insertText: 'simd', detail: 'Hardware SIMD Intrinsics', range },
-            { label: 'sin', kind: monaco.languages.CompletionItemKind.Function, insertText: 'sin(${1:x})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'sin(f32) -> f32', range },
-            { label: 'cos', kind: monaco.languages.CompletionItemKind.Function, insertText: 'cos(${1:x})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'cos(f32) -> f32', range },
-            { label: 'sqrt', kind: monaco.languages.CompletionItemKind.Function, insertText: 'sqrt(${1:x})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Fast hardware sqrt', range },
-            { label: 'lerp', kind: monaco.languages.CompletionItemKind.Function, insertText: 'lerp(${1:a}, ${2:b}, ${3:t})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Linear interpolation', range }
-          ]
-        };
-      }
-      if (/\bgame\.$/.test(lineBefore)) {
-        return {
-          suggestions: [
-            { label: 'engine', kind: monaco.languages.CompletionItemKind.Module, insertText: 'engine', detail: '0B Core Game Engine', range },
-            { label: 'window', kind: monaco.languages.CompletionItemKind.Module, insertText: 'window', detail: 'Window & Display API', range },
-            { label: 'input', kind: monaco.languages.CompletionItemKind.Module, insertText: 'input', detail: 'Touch & Keyboard Input', range }
-          ]
-        };
-      }
-      if (/\.\s*$/.test(lineBefore)) {
-        return {
-          suggestions: [
-            { label: 'alloc', kind: monaco.languages.CompletionItemKind.Method, insertText: 'alloc(${1:count})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Allocate Arena memory block', range },
-            { label: 'new', kind: monaco.languages.CompletionItemKind.Method, insertText: 'new(${1})', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet, detail: 'Constructor', range },
-            { label: 'x', kind: monaco.languages.CompletionItemKind.Field, insertText: 'x', detail: 'f32 component', range },
-            { label: 'y', kind: monaco.languages.CompletionItemKind.Field, insertText: 'y', detail: 'f32 component', range },
-            { label: 'z', kind: monaco.languages.CompletionItemKind.Field, insertText: 'z', detail: 'f32 component', range },
-            { label: 'length', kind: monaco.languages.CompletionItemKind.Method, insertText: 'length()', detail: 'Vector magnitude -> f32', range },
-            { label: 'normalize', kind: monaco.languages.CompletionItemKind.Method, insertText: 'normalize()', detail: 'Unit vector -> Self', range }
-          ]
-        };
-      }
-
-      // 2. Snippets โครงสร้างสำเร็จรูป (สร้างบล็อก : + Tab + end อัตโนมัติ)
-      const suggestions = [
-        {
-          label: 'def',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'def ${1:name}(${2}):\n\t${0}\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'Function block (def ... end)',
-          range
-        },
-        {
-          label: 'if',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'if ${1:condition}:\n\t${0}\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'If condition block (if ... end)',
-          range
-        },
-        {
-          label: 'ifelse',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'if ${1:condition}:\n\t${2}\nelse:\n\t${0}\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'If-Else block',
-          range
-        },
-        {
-          label: 'for',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'for ${1:i} in ${2:0..10}:\n\t${0}\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'Standard loop (for ... end)',
-          range
-        },
-        {
-          label: 'vec for',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'vec for ${1:item} in ${2:list}:\n\t${0}\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'Auto-SIMD vectorized loop',
-          range
-        },
-        {
-          label: 'struct',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'struct ${1:Name}:\n\t${2:field}: ${3:f32}\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'Data struct block',
-          range
-        },
-        {
-          label: 'soa',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'soa ${1:PoolName}:\n\t${2:pos}: vec3\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'Structure of Arrays (Cache-optimized)',
-          range
-        },
-        {
-          label: 'impl',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'impl ${1:Type}:\n\tdef ${2:method}(mut self):\n\t\t${0}\n\tend\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'Implementation block',
-          range
-        },
-        {
-          label: 'tick',
-          kind: monaco.languages.CompletionItemKind.Snippet,
-          insertText: 'tick ${1:1000hz} as dt:\n\t${0}\nend',
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'High-frequency game loop',
-          range
-        }
-      ];
-
-      // 3. Keywords & Types มาตรฐานของภาษา 0B
-      const keywords = ['elif', 'else', 'while', 'match', 'return', 'use', 'mut', 'inline', 'as', 'end', 'true', 'false'];
-      keywords.forEach(kw => {
-        suggestions.push({ label: kw, kind: monaco.languages.CompletionItemKind.Keyword, insertText: kw, range });
-      });
-
-      const types = ['i32', 'i64', 'f32', 'f64', 'bool', 'str', 'vec2', 'vec3', 'vec4', 'mat4', 'Self'];
-      types.forEach(tp => {
-        suggestions.push({ label: tp, kind: monaco.languages.CompletionItemKind.TypeParameter, insertText: tp, detail: '0B Native Type', range });
-      });
-
-      // 4. ตัวแปร / ฟังก์ชัน / Struct ที่สแกนเจอจากทุกไฟล์ในโปรเจกต์
-      saveAll();
-      const allCode = Object.values(files).join('\n');
-      const projectSymbols = scanProjectSymbols(allCode);
-      projectSymbols.forEach((info, name) => {
-        const kindMap = {
-          Function: monaco.languages.CompletionItemKind.Function,
-          Struct: monaco.languages.CompletionItemKind.Struct,
-          Variable: monaco.languages.CompletionItemKind.Variable
-        };
-        suggestions.push({
-          label: name,
-          kind: kindMap[info.kind],
-          insertText: info.insert,
-          insertTextRules: info.insert.includes('$1') ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
-          detail: info.detail,
-          range
-        });
-      });
-
-      return { suggestions };
-    }
-  });
-
-  editor = monaco.editor.create(document.getElementById('container'), {
-    value: files[activeFile],
-    language: 'zerob',
-    theme: 'vs-dark',
-    fontSize: 14,
-    tabSize: 4,
-    insertSpaces: false,
-    automaticLayout: true,
-    minimap: { enabled: false },
-    readOnly: true,
-    cursorBlinking: 'solid',
-    cursorSmoothCaretAnimation: 'off',
-    smoothScrolling: false,
-    renderLineHighlight: 'none',
-    occurrencesHighlight: 'off',
-    selectionHighlight: false,
-    renderWhitespace: 'none',
-    folding: false,
-    glyphMargin: false,
-    lineDecorationsWidth: 6,
-    lineNumbersMinChars: 3,
-    scrollbar: { useShadows: false, verticalScrollbarSize: 6, horizontalScrollbarSize: 6 },
-    quickSuggestions: { other: true, comments: false, strings: false },
-    suggestOnTriggerCharacters: true,
-    acceptSuggestionOnEnter: 'on',
-    tabCompletion: 'on'
-  });
-
-  // ดักจับปุ่ม Enter หลัง : (ทำงานเฉพาะตอนที่ไม่ได้เปิดเมนู Auto-Complete ค้างอยู่)
-  editor.onKeyDown((e) => {
-    if (e.keyCode === monaco.KeyCode.Enter) {
-      const suggestWidget = editor.getContribution('editor.contrib.suggestController');
-      if (suggestWidget && suggestWidget.model && suggestWidget.model.state !== 0) {
-        return; // ให้ Enter เลือกคำจาก Auto-Complete ก่อน
-      }
-
-      const model = editor.getModel();
-      const pos = editor.getPosition();
-      const lineText = model.getLineContent(pos.lineNumber);
-      const beforeCursor = lineText.substring(0, pos.column - 1);
-
-      if (/:\s*$/.test(beforeCursor)) {
-        e.preventDefault();
-        e.stopPropagation();
-        const baseIndent = (lineText.match(/^\s*/) || [''])[0];
-        const innerIndent = baseIndent + '\t';
-        const insertStr = `\n${innerIndent}\n${baseIndent}end`;
-
-        editor.executeEdits('0b-auto-end', [{
-          range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column),
-          text: insertStr,
-          forceMoveMarkers: true
-        }]);
-
-        editor.setPosition({
-          lineNumber: pos.lineNumber + 1,
-          column: innerIndent.length + 1
-        });
-      }
-    }
-  });
-
-  editor.onDidChangeModelContent(() => saveAll());
-  editor.onDidChangeCursorPosition((e) => {
-    document.getElementById('cursor-pos').textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column} • UTF-8`;
-  });
-
-
-  const containerEl = document.getElementById("container");
-  let startX = 0, startY = 0, isDragging = false;
-
-  containerEl.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 1) {
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      isDragging = false;
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchmove", (e) => {
-    if (e.touches.length === 1) {
-      const dx = Math.abs(e.touches[0].clientX - startX);
-      const dy = Math.abs(e.touches[0].clientY - startY);
-      if (!isDragging && (dx > 8 || dy > 8)) {
-        isDragging = true;
-        editor.updateOptions({ readOnly: true });
-      }
-    }
-  }, { passive: true });
-
-  containerEl.addEventListener("touchend", (e) => {
-    if (!isDragging && e.changedTouches.length === 1) {
-      editor.updateOptions({ readOnly: false });
-      editor.focus();
-      if (window.AndroidNative && window.AndroidNative.openKeyboard) {
-        window.AndroidNative.openKeyboard();
-      }
-    }
-  });
-
-  renderUI();
+  }
 });
+
+input.addEventListener('input', () => {
+  syncEditor();
+  saveDebounced();
+  showAutoComplete();
+});
+
+input.value = files[activeFile];
+syncEditor();
+renderUI();
 </script>
 </body>
 </html>
