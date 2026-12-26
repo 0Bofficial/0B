@@ -27,7 +27,6 @@
   .toolbar-mobile { height: 34px; background: #2d2d2d; display: flex; align-items: center; padding: 0 8px; gap: 6px; border-top: 1px solid #3c3c3c; overflow-x: auto; }
   .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: nowrap; cursor: pointer; }
   .key-btn.kb { background: #007acc; font-weight: bold; }
-  .statusbar { height: 20px; background: #007acc; color: #ffffff; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
 </head>
@@ -62,10 +61,6 @@
     <button class="key-btn" onclick="insertText('.')">.</button>
     <button class="key-btn" onclick="insertText('->')">-&gt;</button>
     <button class="key-btn" onclick="insertText('end')">end</button>
-  </div>
-  <div class="statusbar">
-    <span>0B (Zero B)</span>
-    <span id="cursor-pos">Ln 1, Col 1 • UTF-8</span>
   </div>
 
 <script>
