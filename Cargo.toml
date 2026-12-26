@@ -4,19 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "main"
+name = "zerob"
 crate-type = ["cdylib"]
 
 [dependencies]
-wry = "0.47"
-tao = "0.30"
-android-activity = { version = "0.6", features = ["native-activity"] }
-
-[package.metadata.android]
-package = "com.zerob.studio"
-label = "0B Studio"
-build_targets = ["aarch64-linux-android"]
-
-[package.metadata.android.sdk]
-min_sdk_version = 24
-target_sdk_version = 34
+jni = "0.21"
