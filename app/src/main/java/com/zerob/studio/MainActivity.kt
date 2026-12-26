@@ -26,7 +26,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 webView.requestFocus()
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, 0)
+                imm.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
             }
         }
     }
