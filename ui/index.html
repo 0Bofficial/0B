@@ -54,6 +54,17 @@
   .squiggly-err { text-decoration: underline wavy #f44747; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
   .squiggly-warn { text-decoration: underline wavy #cca700; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 
+  /* Output Panel (UI Placeholder Only) */
+  .output-panel {
+    height: 110px; background: #181818; border-top: 1px solid #3c3c3c;
+    display: none; flex-direction: column; flex-shrink: 0; font-family: monospace;
+  }
+  .output-header {
+    height: 24px; background: #252526; padding: 0 10px; display: flex;
+    align-items: center; justify-content: space-between; font-size: 11px; color: #cccccc;
+  }
+  .output-body { flex: 1; padding: 6px 10px; font-size: 12px; color: #9cdcfe; overflow-y: auto; white-space: pre-wrap; }
+
   .diag-toast {
     position: fixed; bottom: 38px; right: 10px; max-width: 75%;
     padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 11px;
@@ -75,6 +86,7 @@
   .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: nowrap; cursor: pointer; }
   .key-btn.kb { background: #007acc; font-weight: bold; }
   .key-btn.save { background: #2e7d32; font-weight: bold; }
+  .key-btn.run { background: #388e3c; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -88,10 +100,11 @@
   </div>
   <div class="main">
     <div class="activitybar">
-      <div class="icon active" onclick="toggleSidebar()">📄</div>
-      <div class="icon" onclick="createNewFile()">➕</div>
-      <div class="icon" onclick="manualSave()">💾</div>
-      <div class="icon" onclick="enableEditAndKeyboard()">⌨️</div>
+      <div class="icon active" onclick="toggleSidebar()" title="Explorer">📄</div>
+      <div class="icon" onclick="createNewFile()" title="New File">➕</div>
+      <div class="icon" onclick="manualSave()" title="Save">💾</div>
+      <div class="icon" onclick="toggleOutput()" title="Output">📟</div>
+      <div class="icon" onclick="enableEditAndKeyboard()" title="Keyboard">⌨️</div>
     </div>
     <div class="sidebar" id="sidebar">
       <div class="sidebar-header">
@@ -109,11 +122,20 @@
           <textarea class="code-input" id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
         </div>
       </div>
+      <div class="output-panel" id="output-panel">
+        <div class="output-header">
+          <span>OUTPUT — 0B Console</span>
+          <span style="cursor:pointer;" onclick="toggleOutput()">✕</span>
+        </div>
+        <div class="output-body" id="output-body">[0B Studio] Ready.</div>
+      </div>
       <div class="diag-toast" id="diag-toast"></div>
       <div class="ac-popup" id="ac-popup"></div>
     </div>
   </div>
   <div class="toolbar-mobile">
+    <button class="key-btn run" onclick="onRunClicked()">▶ Run</button>
+    <button class="key-btn" onclick="toggleOutput()">📟 Output</button>
     <button class="key-btn save" onclick="manualSave()">💾 Save</button>
     <button class="key-btn kb" onclick="enableEditAndKeyboard()">⌨️ KB</button>
     <button class="key-btn" onclick="lockScrollMode()">🔒 Scroll</button>
@@ -133,6 +155,8 @@ const viewport = document.getElementById('viewport');
 const acPopup = document.getElementById('ac-popup');
 const diagToast = document.getElementById('diag-toast');
 const saveStatus = document.getElementById('save-status');
+const outputPanel = document.getElementById('output-panel');
+const outputBody = document.getElementById('output-body');
 
 function loadInitialFiles() {
   let nativeFiles = {};
@@ -171,6 +195,18 @@ let lineDiagnostics = {};
 const KEYWORDS = new Set(['def','if','elif','else','for','vec','in','while','struct','impl','soa','match','return','use','mut','inline','tick','end','as','true','false','self','Self']);
 const BUILTINS = new Set(['i32','i64','f32','f64','bool','str','vec2','vec3','vec4','mat4','math','game','print','alloc','new','len']);
 
+function toggleOutput() {
+  outputPanel.style.display = outputPanel.style.display === 'flex' ? 'none' : 'flex';
+  syncEditor();
+}
+
+function onRunClicked() {
+  saveAllNow(false);
+  outputPanel.style.display = 'flex';
+  outputBody.textContent = `[0B Studio] Run button ready (${activeFile}) — runtime execution not attached yet.`;
+  syncEditor();
+}
+
 function showSavedBadge(msg) {
   saveStatus.textContent = msg;
   clearTimeout(statusTimer);
@@ -182,9 +218,9 @@ function saveAllNow(notify = false) {
   localStorage.setItem('0b_files', JSON.stringify(files));
   if (window.AndroidNative && window.AndroidNative.saveProjectFile) {
     const res = window.AndroidNative.saveProjectFile(activeFile, input.value);
-    if (notify) showSavedBadge(res.startsWith('OK:') ? `✓ Saved ${activeFile}` : '✓ Saved (Local)');
+    if (notify) showSavedBadge(res.startsWith('OK:') ? `Saved ${activeFile}` : 'Saved (Local)');
   } else if (notify) {
-    showSavedBadge(`✓ Saved ${activeFile}`);
+    showSavedBadge(`Saved ${activeFile}`);
   }
 }
 
@@ -197,7 +233,6 @@ function saveDebounced() {
   saveTimer = setTimeout(() => saveAllNow(false), 400);
 }
 
-// 0B Static Analyzer: Red (Syntax Errors) & Yellow (unknow global / un use)
 function analyze0BCode(code) {
   const lines = code.split('\n');
   const diags = {};
@@ -226,22 +261,22 @@ function analyze0BCode(code) {
     if (!trimmed) return;
 
     const quoteCount = (clean.match(/"/g) || []).length;
-    if (quoteCount % 2 !== 0) addDiag(idx, 'err', 'Syntax Error: เครื่องหมายคำพูด " ยังไม่ปิด');
+    if (quoteCount % 2 !== 0) addDiag(idx, 'err', 'Syntax Error: unclosed string quote "');
     const openP = (clean.match(/\(/g) || []).length;
     const closeP = (clean.match(/\)/g) || []).length;
-    if (openP !== closeP) addDiag(idx, 'err', 'Syntax Error: วงเล็บ ( ) เปิด-ปิดไม่ครบ');
+    if (openP !== closeP) addDiag(idx, 'err', 'Syntax Error: mismatched parentheses ( )');
 
     const blockMatch = trimmed.match(/^(def|if|elif|else|for|vec\s+for|while|struct|impl|soa|tick)\b/);
     if (blockMatch) {
       if (!trimmed.endsWith(':')) {
-        addDiag(idx, 'err', `Syntax Error: คำสั่ง '${blockMatch[1]}' ต้องลงท้ายด้วย ':'`, blockMatch[1]);
+        addDiag(idx, 'err', `Syntax Error: '${blockMatch[1]}' must end with ':'`, blockMatch[1]);
       }
       if (blockMatch[1] !== 'elif' && blockMatch[1] !== 'else') {
         blockStack.push({ kw: blockMatch[1], line: idx });
       }
     } else if (/^end\b/.test(trimmed)) {
       if (blockStack.length === 0) {
-        addDiag(idx, 'err', "Syntax Error: พบ 'end' เกินโดยไม่มีบล็อกเปิด", 'end');
+        addDiag(idx, 'err', "Syntax Error: unexpected 'end' without matching block", 'end');
       } else {
         blockStack.pop();
       }
@@ -286,7 +321,7 @@ function analyze0BCode(code) {
   });
 
   blockStack.forEach(b => {
-    addDiag(b.line, 'err', `Syntax Error: บล็อก '${b.kw}' ยังไม่ปิด 'end'`, b.kw);
+    addDiag(b.line, 'err', `Syntax Error: unclosed '${b.kw}' block (missing 'end')`, b.kw);
   });
 
   lines.forEach((rawLine, idx) => {
@@ -464,7 +499,7 @@ function switchFile(name) {
 }
 
 function createNewFile() {
-  const name = prompt('ตั้งชื่อไฟล์ใหม่ (เช่น player.0b):', 'script.0b');
+  const name = prompt('New file name (e.g. player.0b):', 'script.0b');
   if (!name) return;
   const clean = name.endsWith('.0b') ? name : name + '.0b';
   saveAllNow(false);
@@ -499,7 +534,6 @@ function insertText(txt) {
   showAutoComplete();
 }
 
-// Smart Block Starters: กด i -> Enter -> ได้ "if " พร้อมตั้งเงื่อนไขทันที
 const BLOCK_STARTERS = [
   { label: 'if', type: 'Condition', text: 'if ' },
   { label: 'elif', type: 'Condition', text: 'elif ' },
@@ -593,9 +627,6 @@ function applyAutoComplete(item, replaceLen) {
   input.focus();
 }
 
-// 2-Step Enter Flow:
-// Step 1: ถ้าเมนู Auto-Complete เปิดอยู่ กด Enter จะเลือกคำนั้นทันที (เช่น i -> Enter -> "if ")
-// Step 2: พอตั้งเงื่อนไขเสร็จแล้วกด Enter (เช่น "if x > 0") จะเติม ":" + ขึ้นบรรทัดใหม่ 1 Tab + "end" ให้อัตโนมัติ!
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     if (acPopup.style.display === 'block' && acItems.length > 0) {
@@ -612,7 +643,6 @@ input.addEventListener('keydown', (e) => {
     const baseIndent = (currentLine.match(/^\s*/) || [''])[0];
     const innerIndent = baseIndent + '\t';
 
-    // กรณี 1: ลงท้ายด้วย : อยู่แล้ว
     if (/:\s*$/.test(currentLine)) {
       e.preventDefault();
       const insertStr = `\n${innerIndent}\n${baseIndent}end`;
@@ -623,7 +653,6 @@ input.addEventListener('keydown', (e) => {
       return;
     }
 
-    // กรณี 2: บรรทัดขึ้นต้นด้วย if / def / for / vec for / while / struct / soa / impl / tick และตั้งเงื่อนไข/ชื่อเสร็จแล้ว (ยังไม่มี :)
     if (/^(?:if|def|for|vec\s+for|while|struct|soa|impl|tick)\s+.+$/.test(trimmed)) {
       e.preventDefault();
       const insertStr = `:\n${innerIndent}\n${baseIndent}end`;

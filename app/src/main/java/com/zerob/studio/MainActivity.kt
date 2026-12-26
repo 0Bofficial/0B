@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.Bundle
-import android.os.Environment
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -26,8 +25,10 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
 
     private fun getProjectDir(): File {
-        val extDir = File(Environment.getExternalStorageDirectory(), "0B_Projects")
-        if (extDir.exists() || extDir.mkdirs()) return extDir
+        val publicDir = File("/storage/emulated/0/0B_Projects")
+        if (publicDir.exists() || publicDir.mkdirs()) {
+            if (publicDir.canWrite()) return publicDir
+        }
         val appDir = File(getExternalFilesDir(null), "0B_Projects")
         if (!appDir.exists()) appDir.mkdirs()
         return appDir
@@ -46,8 +47,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun saveProjectFile(fileName: String, content: String): String {
             return try {
-                val dir = getProjectDir()
-                val file = File(dir, fileName)
+                val file = File(getProjectDir(), fileName)
                 file.writeText(content, Charsets.UTF_8)
                 "OK:${file.absolutePath}"
             } catch (e: Exception) {
