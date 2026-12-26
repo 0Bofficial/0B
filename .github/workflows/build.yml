@@ -32,9 +32,11 @@ jobs:
       - name: Install cargo-apk
         run: cargo install cargo-apk
 
-      - name: Verify 0B Source & Build APK
+      - name: Verify 0B + Rust Sources & Build APK
         run: |
           test -f src/main.0b
+          test -f src/lib.rs
+          test -f build.rs
           cargo apk build --release --target aarch64-linux-android
 
       - name: Upload 0B-Studio APK
