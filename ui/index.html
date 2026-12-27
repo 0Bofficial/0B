@@ -666,6 +666,16 @@ input.addEventListener('keydown', (e) => {
       saveDebounced();
       return;
     }
+
+    if (baseIndent.length > 0) {
+      e.preventDefault();
+      const insertStr = `\n${baseIndent}`;
+      input.value = before + insertStr + input.value.substring(input.selectionEnd);
+      input.selectionStart = input.selectionEnd = pos + 1 + baseIndent.length;
+      syncEditor();
+      saveDebounced();
+      return;
+    }
   }
 });
 
