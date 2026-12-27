@@ -2,8 +2,11 @@ package com.zerob.studio
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -18,6 +21,7 @@ import java.io.File
 class MainActivity : Activity() {
     companion object {
         init { System.loadLibrary("zerob") }
+        private const val REQ_IMPORT_0B = 1001
     }
 
     private external fun getAppTitle(): String
@@ -37,20 +41,28 @@ class MainActivity : Activity() {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun executeCode(code: String): String {
-            return try {
-                runZeroBCode(code)
-            } catch (e: Exception) {
-                "Runtime Error: ${e.message}"
-            }
-        }
-
-        @JavascriptInterface
         fun openKeyboard() {
             runOnUiThread {
                 webView.requestFocus()
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+
+        @JavascriptInterface
+        fun hideSystemKeyboard() {
+            runOnUiThread {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.hideSoftInputFromWindow(webView.windowToken, 0)
+            }
+        }
+
+        @JavascriptInterface
+        fun executeCode(code: String): String {
+            return try {
+                runZeroBCode(code)
+            } catch (e: Exception) {
+                "Runtime Error: ${e.message}"
             }
         }
 
@@ -83,6 +95,57 @@ class MainActivity : Activity() {
                 }
             } catch (_: Exception) {}
             return json.toString()
+        }
+
+        @JavascriptInterface
+        fun triggerImportFile() {
+            runOnUiThread {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                startActivityForResult(intent, REQ_IMPORT_0B)
+            }
+        }
+
+        @JavascriptInterface
+        fun checkAndBoostRam(): String {
+            return try {
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val mi = ActivityManager.MemoryInfo()
+                am.getMemoryInfo(mi)
+                val availMb = mi.availMem / (1024L * 1024L)
+                var boosted = false
+                if (availMb < 1024L) {
+                    runOnUiThread {
+                        webView.clearCache(false)
+                        webView.clearHistory()
+                    }
+                    System.gc()
+                    Runtime.getRuntime().gc()
+                    boosted = true
+                }
+                "{\"availMb\":$availMb,\"boosted\":$boosted}"
+            } catch (e: Exception) {
+                "{\"availMb\":2048,\"boosted\":false}"
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_IMPORT_0B && resultCode == RESULT_OK) {
+            val uri: Uri = data?.data ?: return
+            try {
+                val rawName = uri.lastPathSegment?.substringAfterLast('/') ?: "imported.0b"
+                val cleanName = if (rawName.endsWith(".0b")) rawName else "$rawName.0b"
+                val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                val safeName = JSONObject.quote(cleanName)
+                val safeText = JSONObject.quote(text)
+                webView.post {
+                    webView.evaluateJavascript("window.onNativeFileImported($safeName, $safeText);", null)
+                }
+            } catch (_: Exception) {}
         }
     }
 

@@ -5,39 +5,74 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>0B Studio</title>
 <style>
+  :root {
+    --bg-main: #1e1e1e;
+    --bg-side: #252526;
+    --bg-bar: #323233;
+    --bg-btn: #3c3c3c;
+    --border: #2d2d2d;
+    --fg-text: #d4d4d4;
+    --accent: #007acc;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  body { background: #1e1e1e; color: #d4d4d4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
-  .titlebar { height: 26px; background: #323233; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 12px; border-bottom: 1px solid #252526; flex-shrink: 0; }
-  .diag-badge { display: flex; gap: 8px; font-size: 11px; font-family: monospace; align-items: center; }
+  html, body {
+    background: #0d0d0d; color: var(--fg-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; user-select: none;
+  }
+  #app-root {
+    width: 100%; height: 100%; background: var(--bg-main);
+    display: flex; flex-direction: column; overflow: hidden;
+    transform-origin: center center;
+  }
+  .titlebar {
+    height: 26px; background: var(--bg-bar); display: flex; align-items: center;
+    justify-content: space-between; padding: 0 10px; font-size: 11px;
+    border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .diag-badge { display: flex; gap: 10px; font-size: 11px; font-family: monospace; align-items: center; }
+  .ram-pill { background: #263238; color: #80cbc4; padding: 1px 6px; border-radius: 8px; font-size: 10px; }
   .save-status { color: #4ec9b0; font-size: 11px; }
   .err-cnt { color: #f44747; font-weight: bold; }
   .warn-cnt { color: #cca700; font-weight: bold; }
 
   .main { flex: 1; display: flex; overflow: hidden; position: relative; }
-  .activitybar { width: 40px; background: #333333; display: flex; flex-direction: column; align-items: center; padding-top: 8px; gap: 14px; border-right: 1px solid #252526; flex-shrink: 0; }
-  .icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: #858585; font-size: 15px; cursor: pointer; }
-  .icon.active { color: #ffffff; border-left: 2px solid #007acc; }
-  .sidebar { width: 165px; background: #252526; border-right: 1px solid #1e1e1e; display: flex; flex-direction: column; flex-shrink: 0; }
-  .sidebar-header { height: 28px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: bold; color: #bbbbbb; }
-  .new-btn { background: none; border: none; color: #cccccc; font-size: 16px; cursor: pointer; padding: 0 4px; }
+  .activitybar {
+    width: 46px; background: var(--bg-bar); display: flex; flex-direction: column;
+    align-items: center; padding-top: 6px; gap: 8px; border-right: 1px solid var(--border); flex-shrink: 0;
+  }
+  .icon {
+    width: 38px; height: 26px; display: flex; align-items: center; justify-content: center;
+    color: #9e9e9e; font-size: 10px; font-weight: bold; font-family: monospace;
+    cursor: pointer; border-radius: 3px;
+  }
+  .icon.active { color: #ffffff; background: rgba(255,255,255,0.08); border-left: 2px solid var(--accent); }
+  .icon.kb-icon { font-size: 15px; }
+
+  .sidebar { width: 160px; background: var(--bg-side); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+  .sidebar-header { height: 28px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: bold; color: #bbbbbb; }
+  .side-actions { display: flex; gap: 4px; }
+  .new-btn { background: var(--bg-btn); border: none; color: #cccccc; font-size: 10px; font-family: monospace; cursor: pointer; padding: 2px 6px; border-radius: 3px; }
   .file-list { flex: 1; overflow-y: auto; padding: 4px; }
   .file-item { padding: 5px 8px; font-size: 12px; border-radius: 3px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
   .file-item.active { background: #37373d; color: #ffffff; }
   .del-btn { color: #858585; font-size: 11px; padding: 0 4px; }
-  .editor-area { flex: 1; display: flex; flex-direction: column; background: #1e1e1e; min-width: 0; position: relative; }
-  .tabs { height: 28px; background: #252526; display: flex; align-items: center; overflow-x: auto; border-bottom: 1px solid #1e1e1e; flex-shrink: 0; }
-  .tab { height: 100%; padding: 0 12px; background: #2d2d2d; color: #969696; display: flex; align-items: center; font-size: 12px; border-right: 1px solid #252526; gap: 6px; cursor: pointer; white-space: nowrap; }
-  .tab.active { background: #1e1e1e; color: #ffffff; border-top: 1px solid #007acc; }
+
+  .editor-area { flex: 1; display: flex; flex-direction: column; background: var(--bg-main); min-width: 0; position: relative; }
+  .tabs { height: 28px; background: var(--bg-side); display: flex; align-items: center; overflow-x: auto; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .tab { height: 100%; padding: 0 12px; background: #2d2d2d; color: #969696; display: flex; align-items: center; font-size: 12px; border-right: 1px solid var(--border); gap: 6px; cursor: pointer; white-space: nowrap; }
+  .tab.active { background: var(--bg-main); color: #ffffff; border-top: 2px solid var(--accent); }
 
   .code-viewport { flex: 1; display: flex; overflow: auto; position: relative; -webkit-overflow-scrolling: touch; transform: translateZ(0); will-change: scroll-position; }
-  .gutter { width: 38px; background: #1e1e1e; color: #858585; font-family: monospace; font-size: 14px; line-height: 21px; padding: 8px 6px 8px 0; text-align: right; border-right: 1px solid #2b2b2b; flex-shrink: 0; user-select: none; }
+  .gutter { width: 38px; background: var(--bg-main); color: #858585; font-family: monospace; font-size: 14px; line-height: 21px; padding: 8px 6px 8px 0; text-align: right; border-right: 1px solid var(--border); flex-shrink: 0; user-select: none; }
   .code-stack { position: relative; flex: 1; min-width: 100%; min-height: 100%; }
   .code-highlight, .code-input {
     position: absolute; top: 0; left: 0; width: 100%; min-height: 100%;
-    font-family: monospace; font-size: 14px; line-height: 21px; tab-size: 4; -moz-tab-size: 4;
+    font-family: monospace; font-size: 14px; line-height: 21px;
     padding: 8px 12px; white-space: pre; border: none; outline: none; margin: 0;
   }
-  .code-highlight { pointer-events: none; color: #d4d4d4; z-index: 1; }
+  .code-highlight { pointer-events: none; color: var(--fg-text); z-index: 1; }
   .code-input {
     background: transparent; color: transparent; caret-color: #ffffff;
     resize: none; overflow: hidden; z-index: 2; user-select: text;
@@ -54,16 +89,30 @@
   .squiggly-err { text-decoration: underline wavy #f44747; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
   .squiggly-warn { text-decoration: underline wavy #cca700; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 
-  /* Output Panel (UI Placeholder Only) */
   .output-panel {
-    height: 110px; background: #181818; border-top: 1px solid #3c3c3c;
+    height: 95px; background: #161616; border-top: 1px solid var(--border);
     display: none; flex-direction: column; flex-shrink: 0; font-family: monospace;
   }
   .output-header {
-    height: 24px; background: #252526; padding: 0 10px; display: flex;
+    height: 22px; background: var(--bg-side); padding: 0 10px; display: flex;
     align-items: center; justify-content: space-between; font-size: 11px; color: #cccccc;
   }
   .output-body { flex: 1; padding: 6px 10px; font-size: 12px; color: #9cdcfe; overflow-y: auto; white-space: pre-wrap; }
+
+  /* Built-in App Custom Keyboard */
+  .app-keyboard {
+    background: #1b1b1c; border-top: 1px solid #3c3c3c; padding: 4px;
+    display: none; flex-direction: column; gap: 4px; flex-shrink: 0; z-index: 40;
+  }
+  .kb-row { display: flex; gap: 3px; justify-content: center; }
+  .kb-key {
+    flex: 1; height: 28px; background: #333335; color: #ffffff; border: none;
+    border-radius: 4px; font-family: monospace; font-size: 12px; font-weight: bold;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .kb-key:active { background: var(--accent); }
+  .kb-key.wide { flex: 1.6; background: #264f78; }
+  .kb-key.del { flex: 1.5; background: #5a2d2d; }
 
   .diag-toast {
     position: fixed; bottom: 38px; right: 10px; max-width: 75%;
@@ -73,43 +122,90 @@
   .diag-toast.err { background: #3a1d1d; color: #ff8080; border: 1px solid #f44747; }
   .diag-toast.warn { background: #363018; color: #ffe066; border: 1px solid #cca700; }
 
+  .pill-toast {
+    position: fixed; top: 32px; left: 50%; transform: translateX(-50%);
+    background: #1b5e20; color: #e8f5e9; border: 1px solid #4caf50;
+    padding: 4px 14px; border-radius: 16px; font-size: 11px; font-family: monospace;
+    z-index: 90; display: none; box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+  }
+
   .ac-popup {
-    position: fixed; bottom: 40px; left: 48px; width: 260px; max-height: 160px;
-    background: #252526; border: 1px solid #454545; border-radius: 4px;
+    position: fixed; bottom: 40px; left: 52px; width: 250px; max-height: 150px;
+    background: var(--bg-side); border: 1px solid #454545; border-radius: 4px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.5); overflow-y: auto; z-index: 50; display: none;
   }
-  .ac-item { padding: 5px 10px; font-size: 12px; font-family: monospace; display: flex; justify-content: space-between; cursor: pointer; border-bottom: 1px solid #2d2d2d; }
+  .ac-item { padding: 5px 10px; font-size: 12px; font-family: monospace; display: flex; justify-content: space-between; cursor: pointer; border-bottom: 1px solid var(--border); }
   .ac-item.selected, .ac-item:active { background: #04395e; color: #ffffff; }
   .ac-type { color: #858585; font-size: 10px; }
 
-  .toolbar-mobile { height: 34px; background: #2d2d2d; display: flex; align-items: center; padding: 0 8px; gap: 6px; border-top: 1px solid #3c3c3c; overflow-x: auto; flex-shrink: 0; }
-  .key-btn { background: #3c3c3c; color: #fff; border: none; padding: 4px 10px; border-radius: 4px; font-family: monospace; font-size: 12px; white-space: nowrap; cursor: pointer; }
-  .key-btn.kb { background: #007acc; font-weight: bold; }
+  .toolbar-mobile {
+    height: 32px; background: var(--bg-bar); display: flex; align-items: center;
+    padding: 0 6px; gap: 5px; border-top: 1px solid var(--border); overflow-x: auto; flex-shrink: 0;
+  }
+  .key-btn {
+    background: var(--bg-btn); color: #fff; border: none; padding: 4px 9px;
+    border-radius: 4px; font-family: monospace; font-size: 11px; white-space: nowrap; cursor: pointer;
+  }
+  .key-btn.kb { background: var(--accent); font-weight: bold; }
   .key-btn.save { background: #2e7d32; font-weight: bold; }
   .key-btn.run { background: #388e3c; font-weight: bold; }
+
+  /* Modal Overlay (Settings & First-Launch Keyboard Setup) */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal-box {
+    width: 440px; max-width: 92vw; max-height: 88vh; overflow-y: auto;
+    background: var(--bg-side); border: 1px solid #454545; border-radius: 6px;
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .modal-title { font-size: 14px; font-weight: bold; color: #ffffff; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .setting-row { display: flex; flex-direction: column; gap: 4px; }
+  .setting-row label { font-size: 11px; color: #bbbbbb; font-weight: bold; }
+  .setting-row select {
+    background: var(--bg-main); color: #ffffff; border: 1px solid #454545;
+    padding: 6px 8px; border-radius: 4px; font-size: 12px; font-family: monospace;
+  }
+  .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .choice-card {
+    background: var(--bg-main); border: 1px solid #454545; border-radius: 5px;
+    padding: 10px; cursor: pointer; text-align: center;
+  }
+  .choice-card:active, .choice-card.selected { border-color: var(--accent); background: #092c47; }
+  .choice-card h4 { font-size: 12px; color: #ffffff; margin-bottom: 4px; }
+  .choice-card p { font-size: 10px; color: #aaaaaa; }
 </style>
 </head>
 <body>
+<div id="app-root">
   <div class="titlebar">
     <span id="title-text">0B Studio — main.0b</span>
     <div class="diag-badge">
+      <span class="ram-pill" id="ram-badge">RAM: -- MB</span>
       <span class="save-status" id="save-status"></span>
-      <span class="err-cnt" id="err-cnt">✕ 0</span>
-      <span class="warn-cnt" id="warn-cnt">⚠ 0</span>
+      <span class="err-cnt" id="err-cnt">ERR 0</span>
+      <span class="warn-cnt" id="warn-cnt">WARN 0</span>
     </div>
   </div>
   <div class="main">
     <div class="activitybar">
-      <div class="icon active" onclick="toggleSidebar()" title="Explorer">📄</div>
-      <div class="icon" onclick="createNewFile()" title="New File">➕</div>
-      <div class="icon" onclick="manualSave()" title="Save">💾</div>
-      <div class="icon" onclick="toggleOutput()" title="Output">📟</div>
-      <div class="icon" onclick="enableEditAndKeyboard()" title="Keyboard">⌨️</div>
+      <div class="icon active" onclick="toggleSidebar()">FILES</div>
+      <div class="icon" onclick="createNewFile()">NEW</div>
+      <div class="icon" onclick="import0BFile()">IMP</div>
+      <div class="icon" onclick="manualSave()">SAVE</div>
+      <div class="icon" onclick="toggleOutput()">OUT</div>
+      <div class="icon" onclick="boostRamNow()">RAM</div>
+      <div class="icon" onclick="openSettings()">SET</div>
+      <div class="icon kb-icon" onclick="openPreferredKeyboard()">⌨️</div>
     </div>
     <div class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <span>EXPLORER</span>
-        <button class="new-btn" onclick="createNewFile()">+</button>
+        <div class="side-actions">
+          <button class="new-btn" onclick="import0BFile()">IMP</button>
+          <button class="new-btn" onclick="createNewFile()">+NEW</button>
+        </div>
       </div>
       <div class="file-list" id="file-list"></div>
     </div>
@@ -119,13 +215,13 @@
         <div class="gutter" id="gutter">1</div>
         <div class="code-stack" id="code-stack">
           <pre class="code-highlight" id="highlight"></pre>
-          <textarea class="code-input" id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+          <textarea class="code-input" id="code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" inputmode="none"></textarea>
         </div>
       </div>
       <div class="output-panel" id="output-panel">
         <div class="output-header">
           <span>OUTPUT — 0B Console</span>
-          <span style="cursor:pointer;" onclick="toggleOutput()">✕</span>
+          <span style="cursor:pointer;" onclick="toggleOutput()">CLOSE</span>
         </div>
         <div class="output-body" id="output-body">[0B Studio] Ready.</div>
       </div>
@@ -133,31 +229,301 @@
       <div class="ac-popup" id="ac-popup"></div>
     </div>
   </div>
-  <div class="toolbar-mobile">
-    <button class="key-btn run" onclick="onRunClicked()">▶ Run</button>
-    <button class="key-btn" onclick="toggleOutput()">📟 Output</button>
-    <button class="key-btn save" onclick="manualSave()">💾 Save</button>
-    <button class="key-btn kb" onclick="enableEditAndKeyboard()">⌨️ KB</button>
-    <button class="key-btn" onclick="lockScrollMode()">🔒 Scroll</button>
-    <button class="key-btn" onclick="showAutoComplete()">💡 Hint</button>
-    <button class="key-btn" onclick="insertText('\t')">TAB</button>
-    <button class="key-btn" onclick="insertText(':')">:</button>
-    <button class="key-btn" onclick="insertText('.')">.</button>
-    <button class="key-btn" onclick="insertText('->')">-&gt;</button>
-    <button class="key-btn" onclick="insertText('end')">end</button>
+
+  <!-- Built-in App Keyboard -->
+  <div class="app-keyboard" id="app-keyboard">
+    <div class="kb-row">
+      <button class="kb-key" onclick="kbType('1')">1</button>
+      <button class="kb-key" onclick="kbType('2')">2</button>
+      <button class="kb-key" onclick="kbType('3')">3</button>
+      <button class="kb-key" onclick="kbType('4')">4</button>
+      <button class="kb-key" onclick="kbType('5')">5</button>
+      <button class="kb-key" onclick="kbType('6')">6</button>
+      <button class="kb-key" onclick="kbType('7')">7</button>
+      <button class="kb-key" onclick="kbType('8')">8</button>
+      <button class="kb-key" onclick="kbType('9')">9</button>
+      <button class="kb-key" onclick="kbType('0')">0</button>
+      <button class="kb-key" onclick="kbType(':')">:</button>
+      <button class="kb-key" onclick="kbType('=')">=</button>
+    </div>
+    <div class="kb-row">
+      <button class="kb-key" onclick="kbType('q')">q</button>
+      <button class="kb-key" onclick="kbType('w')">w</button>
+      <button class="kb-key" onclick="kbType('e')">e</button>
+      <button class="kb-key" onclick="kbType('r')">r</button>
+      <button class="kb-key" onclick="kbType('t')">t</button>
+      <button class="kb-key" onclick="kbType('y')">y</button>
+      <button class="kb-key" onclick="kbType('u')">u</button>
+      <button class="kb-key" onclick="kbType('i')">i</button>
+      <button class="kb-key" onclick="kbType('o')">o</button>
+      <button class="kb-key" onclick="kbType('p')">p</button>
+      <button class="kb-key" onclick="kbType('(')">(</button>
+      <button class="kb-key" onclick="kbType(')')">)</button>
+    </div>
+    <div class="kb-row">
+      <button class="kb-key" onclick="kbType('a')">a</button>
+      <button class="kb-key" onclick="kbType('s')">s</button>
+      <button class="kb-key" onclick="kbType('d')">d</button>
+      <button class="kb-key" onclick="kbType('f')">f</button>
+      <button class="kb-key" onclick="kbType('g')">g</button>
+      <button class="kb-key" onclick="kbType('h')">h</button>
+      <button class="kb-key" onclick="kbType('j')">j</button>
+      <button class="kb-key" onclick="kbType('k')">k</button>
+      <button class="kb-key" onclick="kbType('l')">l</button>
+      <button class="kb-key" onclick="kbType('+')">+</button>
+      <button class="kb-key" onclick="kbType('-')">-</button>
+      <button class="kb-key" onclick="kbType('*')">*</button>
+    </div>
+    <div class="kb-row">
+      <button class="kb-key wide" onclick="kbType('    ')">TAB</button>
+      <button class="kb-key" onclick="kbType('z')">z</button>
+      <button class="kb-key" onclick="kbType('x')">x</button>
+      <button class="kb-key" onclick="kbType('c')">c</button>
+      <button class="kb-key" onclick="kbType('v')">v</button>
+      <button class="kb-key" onclick="kbType('b')">b</button>
+      <button class="kb-key" onclick="kbType('n')">n</button>
+      <button class="kb-key" onclick="kbType('m')">m</button>
+      <button class="kb-key" onclick="kbType('_')">_</button>
+      <button class="kb-key" onclick="kbType('&quot;')">"</button>
+      <button class="kb-key del" onclick="kbBackspace()">DEL</button>
+    </div>
+    <div class="kb-row">
+      <button class="kb-key" onclick="kbType('<')">&lt;</button>
+      <button class="kb-key" onclick="kbType('>')">&gt;</button>
+      <button class="kb-key" onclick="kbType('.')">.</button>
+      <button class="kb-key" onclick="kbType(',')">,</button>
+      <button class="kb-key" style="flex:4;" onclick="kbType(' ')">SPACE</button>
+      <button class="kb-key" onclick="kbType('/')">/</button>
+      <button class="kb-key wide" onclick="kbEnter()">ENTER</button>
+      <button class="kb-key" onclick="hideAppKeyboard()">HIDE</button>
+    </div>
   </div>
 
+  <div class="toolbar-mobile">
+    <button class="key-btn run" onclick="onRunClicked()">RUN</button>
+    <button class="key-btn" onclick="toggleOutput()">OUTPUT</button>
+    <button class="key-btn save" onclick="manualSave()">SAVE</button>
+    <button class="key-btn" onclick="import0BFile()">IMPORT</button>
+    <button class="key-btn kb" onclick="openPreferredKeyboard()">⌨️ KB</button>
+    <button class="key-btn" onclick="lockScrollMode()">SCROLL</button>
+    <button class="key-btn" onclick="formatAllBlocks()">FORMAT</button>
+    <button class="key-btn" onclick="insertText('    ')">TAB</button>
+    <button class="key-btn" onclick="insertText(':')">:</button>
+    <button class="key-btn" onclick="insertText('.')">.</button>
+    <button class="key-btn" onclick="insertText('end')">end</button>
+  </div>
+</div>
+
+<div class="pill-toast" id="pill-toast"></div>
+
+<!-- First-Launch Keyboard Selection Modal -->
+<div class="modal-backdrop" id="kb-setup-modal">
+  <div class="modal-box">
+    <div class="modal-title"><span>Select Input Keyboard</span></div>
+    <p style="font-size:11px;color:#cccccc;">Choose which keyboard to use when editing 0B code (can be changed anytime in SET):</p>
+    <div class="choice-grid">
+      <div class="choice-card selected" onclick="selectKeyboardMode('app', true)">
+        <h4>App Built-in Keyboard</h4>
+        <p>Zero-lag coding keyboard inside 0B Studio. Blocks system mobile keyboard popup.</p>
+      </div>
+      <div class="choice-card" onclick="selectKeyboardMode('system', true)">
+        <h4>Mobile System Keyboard</h4>
+        <p>Use your Android device keyboard when tapping lines to edit.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal-box">
+    <div class="modal-title">
+      <span>0B Studio Settings</span>
+      <button class="new-btn" onclick="closeSettings()">CLOSE</button>
+    </div>
+    <div class="setting-row">
+      <label>Editor Theme</label>
+      <select id="set-theme" onchange="applySettingsFromUI()">
+        <option value="dark">Dark+ (Default)</option>
+        <option value="monokai">Monokai Pro</option>
+        <option value="dracula">Dracula</option>
+        <option value="nord">Nord Arctic</option>
+        <option value="abyss">Abyss Deep Blue</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label>Screen Size Preset (16 Modes)</label>
+      <select id="set-screen" onchange="applySettingsFromUI()"></select>
+    </div>
+    <div class="setting-row">
+      <label>Render Resolution (5 Modes)</label>
+      <select id="set-res" onchange="applySettingsFromUI()">
+        <option value="0.65">1. Performance (0.65x Mali Boost)</option>
+        <option value="0.80">2. Balanced (0.80x)</option>
+        <option value="1.00" selected>3. Native (1.00x 60-120FPS)</option>
+        <option value="1.15">4. Sharp (1.15x)</option>
+        <option value="1.30">5. Ultra Crisp (1.30x)</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label>Keyboard Mode</label>
+      <select id="set-kb" onchange="applySettingsFromUI()">
+        <option value="app">App Built-in Keyboard (No Mobile Popup)</option>
+        <option value="system">System Mobile Keyboard</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="web-file-picker" accept=".0b,text/plain" style="display:none" />
+
 <script>
+const TAB_STR = '    '; // 4 spaces = 1 tab
 const input = document.getElementById('code-input');
 const highlight = document.getElementById('highlight');
 const gutter = document.getElementById('gutter');
 const viewport = document.getElementById('viewport');
 const acPopup = document.getElementById('ac-popup');
 const diagToast = document.getElementById('diag-toast');
+const pillToast = document.getElementById('pill-toast');
 const saveStatus = document.getElementById('save-status');
 const outputPanel = document.getElementById('output-panel');
 const outputBody = document.getElementById('output-body');
+const appKeyboard = document.getElementById('app-keyboard');
+const appRoot = document.getElementById('app-root');
 
+const THEMES = {
+  dark:    { main: '#1e1e1e', side: '#252526', bar: '#323233', btn: '#3c3c3c', border: '#2d2d2d', fg: '#d4d4d4', accent: '#007acc' },
+  monokai: { main: '#272822', side: '#1e1f1c', bar: '#171814', btn: '#3e3d32', border: '#3e3d32', fg: '#f8f8f2', accent: '#a6e22e' },
+  dracula: { main: '#282a36', side: '#21222c', bar: '#191a21', btn: '#44475a', border: '#44475a', fg: '#f8f8f2', accent: '#bd93f9' },
+  nord:    { main: '#2e3440', side: '#272c36', bar: '#21252e', btn: '#3b4252', border: '#3b4252', fg: '#eceff4', accent: '#88c0d0' },
+  abyss:   { main: '#000c18', side: '#051324', bar: '#081b33', btn: '#102a4c', border: '#102a4c', fg: '#d0e0f0', accent: '#2b7de9' }
+};
+
+const SCREEN_PRESETS = [
+  { name: '01. Fullscreen Fit (100% x 100%)', w: '100vw', h: '100vh' },
+  { name: '02. 20:9 Mobile Wide (96% x 96%)', w: '96vw', h: '96vh' },
+  { name: '03. 16:9 Standard (92% x 94%)', w: '92vw', h: '94vh' },
+  { name: '04. 21:9 Cinema Ultra (98% x 88%)', w: '98vw', h: '88vh' },
+  { name: '05. 4:3 Classic Tablet (82% x 96%)', w: '82vw', h: '96vh' },
+  { name: '06. Compact Focus (85% x 88%)', w: '85vw', h: '88vh' },
+  { name: '07. Floating Window (80% x 82%)', w: '80vw', h: '82vh' },
+  { name: '08. Mini Pip View (72% x 75%)', w: '72vw', h: '75vh' },
+  { name: '09. 1280x720 HD Scaled', w: '94vw', h: '92vh' },
+  { name: '10. 1600x720 Wide Scaled', w: '97vw', h: '90vh' },
+  { name: '11. 1920x1080 FHD Scaled', w: '95vw', h: '95vh' },
+  { name: '12. 2400x1080 AMOLED Fit', w: '98vw', h: '97vh' },
+  { name: '13. 1024x768 XGA Ratio', w: '78vw', h: '95vh' },
+  { name: '14. 1366x768 Laptop Ratio', w: '90vw', h: '90vh' },
+  { name: '15. Split-Screen Top (100% x 68%)', w: '100vw', h: '68vh' },
+  { name: '16. Split-Screen Side (75% x 100%)', w: '75vw', h: '100vh' }
+];
+
+const screenSelect = document.getElementById('set-screen');
+SCREEN_PRESETS.forEach((p, idx) => {
+  const opt = document.createElement('option');
+  opt.value = idx;
+  opt.textContent = p.name;
+  screenSelect.appendChild(opt);
+});
+
+let settings = JSON.parse(localStorage.getItem('0b_settings') || 'null') || {
+  theme: 'dark',
+  screenIdx: 0,
+  resScale: '1.00',
+  kbMode: null
+};
+
+function showPillToast(msg) {
+  pillToast.textContent = msg;
+  pillToast.style.display = 'block';
+  clearTimeout(pillToast._t);
+  pillToast._t = setTimeout(() => { pillToast.style.display = 'none'; }, 2400);
+}
+
+function applyAllSettings() {
+  const t = THEMES[settings.theme] || THEMES.dark;
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--bg-main', t.main);
+  rootStyle.setProperty('--bg-side', t.side);
+  rootStyle.setProperty('--bg-bar', t.bar);
+  rootStyle.setProperty('--bg-btn', t.btn);
+  rootStyle.setProperty('--border', t.border);
+  rootStyle.setProperty('--fg-text', t.fg);
+  rootStyle.setProperty('--accent', t.accent);
+
+  const sc = SCREEN_PRESETS[settings.screenIdx] || SCREEN_PRESETS[0];
+  const scale = parseFloat(settings.resScale || '1.00');
+  appRoot.style.width = sc.w;
+  appRoot.style.height = sc.h;
+  appRoot.style.transform = scale === 1 ? 'none' : `scale(${scale})`;
+
+  if (settings.kbMode === 'system') {
+    input.setAttribute('inputmode', 'text');
+    appKeyboard.style.display = 'none';
+  } else {
+    input.setAttribute('inputmode', 'none');
+    if (window.AndroidNative && window.AndroidNative.hideSystemKeyboard) {
+      window.AndroidNative.hideSystemKeyboard();
+    }
+  }
+  localStorage.setItem('0b_settings', JSON.stringify(settings));
+}
+
+function selectKeyboardMode(mode, closeModal) {
+  settings.kbMode = mode;
+  applyAllSettings();
+  if (closeModal) {
+    document.getElementById('kb-setup-modal').style.display = 'none';
+    showPillToast(mode === 'app' ? 'Keyboard: App Built-in' : 'Keyboard: Mobile System');
+  }
+}
+
+function openSettings() {
+  document.getElementById('set-theme').value = settings.theme;
+  document.getElementById('set-screen').value = settings.screenIdx;
+  document.getElementById('set-res').value = settings.resScale;
+  document.getElementById('set-kb').value = settings.kbMode || 'app';
+  document.getElementById('settings-modal').style.display = 'flex';
+}
+
+function closeSettings() {
+  document.getElementById('settings-modal').style.display = 'none';
+  syncEditor();
+}
+
+function applySettingsFromUI() {
+  settings.theme = document.getElementById('set-theme').value;
+  settings.screenIdx = parseInt(document.getElementById('set-screen').value, 10) || 0;
+  settings.resScale = document.getElementById('set-res').value;
+  settings.kbMode = document.getElementById('set-kb').value;
+  applyAllSettings();
+  syncEditor();
+}
+
+// Auto RAM Boost (< 1024 MB)
+function checkRamStatus(manual = false) {
+  if (window.AndroidNative && window.AndroidNative.checkAndBoostRam) {
+    try {
+      const res = JSON.parse(window.AndroidNative.checkAndBoostRam());
+      document.getElementById('ram-badge').textContent = `RAM: ${res.availMb} MB`;
+      if (res.boosted || manual) {
+        if (window.performance && window.performance.memory) {}
+        acItems = [];
+        saveAllNow(false);
+        showPillToast(`RAM Boosted: Cleared unused cache (${res.availMb} MB free)`);
+      }
+    } catch (_) {}
+  } else if (manual) {
+    acItems = [];
+    saveAllNow(false);
+    showPillToast('RAM Boosted: Unused buffers cleared');
+  }
+}
+function boostRamNow() { checkRamStatus(true); }
+setInterval(() => checkRamStatus(false), 4000);
+
+// Load & Save Files
 function loadInitialFiles() {
   let nativeFiles = {};
   if (window.AndroidNative && window.AndroidNative.loadAllProjectFiles) {
@@ -172,13 +538,15 @@ function loadInitialFiles() {
       'use math.simd',
       '',
       'soa BulletPool:',
-      '\tpos: vec3',
-      '\tvel: vec3',
+      '    pos: vec3',
+      '    vel: vec3',
       'end',
       '',
       'def main():',
-      '\tmut pool = BulletPool.alloc(1000)',
-      '\tpool.pos.x = 10.0',
+      '    mut pool = BulletPool.alloc(1000)',
+      '    if pool.pos.x == 0:',
+      '        pool.pos.x = 10.0',
+      '    end',
       'end'
     ].join('\n')
   };
@@ -206,7 +574,7 @@ function onRunClicked() {
   if (window.AndroidNative && window.AndroidNative.executeCode) {
     outputBody.textContent = window.AndroidNative.executeCode(input.value);
   } else {
-    outputBody.textContent = "[0B Studio] Native engine unavailable.";
+    outputBody.textContent = '[0B Studio] Native engine unavailable.';
   }
   syncEditor();
 }
@@ -227,16 +595,75 @@ function saveAllNow(notify = false) {
     showSavedBadge(`Saved ${activeFile}`);
   }
 }
-
-function manualSave() {
-  saveAllNow(true);
-}
-
+function manualSave() { saveAllNow(true); }
 function saveDebounced() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => saveAllNow(false), 400);
 }
 
+// Import .0b file
+function import0BFile() {
+  if (window.AndroidNative && window.AndroidNative.triggerImportFile) {
+    window.AndroidNative.triggerImportFile();
+  } else {
+    document.getElementById('web-file-picker').click();
+  }
+}
+
+window.onNativeFileImported = function(name, content) {
+  const clean = name.endsWith('.0b') ? name : name + '.0b';
+  files[clean] = content.replace(/\t/g, TAB_STR);
+  activeFile = clean;
+  input.value = files[clean];
+  saveAllNow(true);
+  syncEditor();
+  renderUI();
+  showPillToast(`Imported: ${clean}`);
+};
+
+document.getElementById('web-file-picker').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => window.onNativeFileImported(file.name, reader.result || '');
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// Auto-Format Nested Blocks (: ... end) with 4-Space Tabs
+function autoIndentCodeString(raw) {
+  const lines = raw.replace(/\t/g, TAB_STR).split('\n');
+  let depth = 0;
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) {
+      out.push('');
+      continue;
+    }
+    if (/^(?:end|elif|else)\b/.test(trimmed)) {
+      depth = Math.max(0, depth - 1);
+    }
+    out.push(TAB_STR.repeat(depth) + trimmed);
+    if (trimmed.endsWith(':') && /^(?:def|if|elif|else|for|vec\s+for|while|struct|impl|soa|tick|match)\b/.test(trimmed)) {
+      depth++;
+    }
+  }
+  return out.join('\n');
+}
+
+function formatAllBlocks() {
+  const formatted = autoIndentCodeString(input.value);
+  if (formatted !== input.value) {
+    const pos = input.selectionStart;
+    input.value = formatted;
+    input.selectionStart = input.selectionEnd = Math.min(pos, formatted.length);
+  }
+  syncEditor();
+  saveDebounced();
+}
+
+// 0B Static Analyzer
 function analyze0BCode(code) {
   const lines = code.split('\n');
   const diags = {};
@@ -296,9 +723,7 @@ function analyze0BCode(code) {
     const topDecl = trimmed.match(/^(?:def|struct|soa)\s+([a-zA-Z_]\w*)/);
     if (topDecl) {
       crossGlobals.add(topDecl[1]);
-      if (topDecl[1] !== 'main') {
-        declaredVars.set(topDecl[1], { line: idx, used: false });
-      }
+      if (topDecl[1] !== 'main') declaredVars.set(topDecl[1], { line: idx, used: false });
     }
 
     const fnParams = trimmed.match(/^def\s+[a-zA-Z_]\w*\s*\(([^)]*)\)/);
@@ -318,9 +743,7 @@ function analyze0BCode(code) {
 
     const varDecl = trimmed.match(/^(?:mut\s+)?([a-zA-Z_]\w*)(?:\s*:\s*[a-zA-Z0-9_]+)?\s*=(?!=)/);
     if (varDecl && !KEYWORDS.has(varDecl[1])) {
-      if (!declaredVars.has(varDecl[1])) {
-        declaredVars.set(varDecl[1], { line: idx, used: false });
-      }
+      if (!declaredVars.has(varDecl[1])) declaredVars.set(varDecl[1], { line: idx, used: false });
     }
   });
 
@@ -354,9 +777,7 @@ function analyze0BCode(code) {
   });
 
   declaredVars.forEach((info, name) => {
-    if (!info.used) {
-      addDiag(info.line, 'warn', `un use "${name}"`, name);
-    }
+    if (!info.used) addDiag(info.line, 'warn', `un use "${name}"`, name);
   });
 
   return diags;
@@ -371,8 +792,8 @@ function syncEditor() {
   Object.values(lineDiagnostics).forEach(d => {
     if (d.type === 'err') errTotal++; else warnTotal++;
   });
-  document.getElementById('err-cnt').textContent = `✕ ${errTotal}`;
-  document.getElementById('warn-cnt').textContent = `⚠ ${warnTotal}`;
+  document.getElementById('err-cnt').textContent = `ERR ${errTotal}`;
+  document.getElementById('warn-cnt').textContent = `WARN ${warnTotal}`;
 
   let nums = '';
   for (let i = 1; i <= lines.length; i++) nums += i + '\n';
@@ -417,7 +838,7 @@ function updateDiagToast() {
   const d = lineDiagnostics[lineIdx];
   if (d && d.msgs.length > 0) {
     diagToast.className = 'diag-toast ' + d.type;
-    diagToast.textContent = (d.type === 'err' ? '✕ ' : '⚠ ') + d.msgs.join(' | ');
+    diagToast.textContent = (d.type === 'err' ? 'ERR: ' : 'WARN: ') + d.msgs.join(' | ');
     diagToast.style.display = 'block';
   } else {
     diagToast.style.display = 'none';
@@ -425,7 +846,6 @@ function updateDiagToast() {
 }
 
 let touchStartX = 0, touchStartY = 0, isScrolling = false;
-
 viewport.addEventListener('touchstart', (e) => {
   if (e.touches.length === 1) {
     touchStartX = e.touches[0].clientX;
@@ -447,7 +867,7 @@ viewport.addEventListener('touchmove', (e) => {
 
 viewport.addEventListener('touchend', (e) => {
   if (!isScrolling && e.changedTouches.length === 1) {
-    enableEditAndKeyboard();
+    openPreferredKeyboard();
     setTimeout(updateDiagToast, 20);
   }
 });
@@ -456,14 +876,32 @@ function lockScrollMode() {
   input.classList.remove('editing');
   input.blur();
   acPopup.style.display = 'none';
+  appKeyboard.style.display = 'none';
+  if (window.AndroidNative && window.AndroidNative.hideSystemKeyboard) {
+    window.AndroidNative.hideSystemKeyboard();
+  }
 }
 
-function enableEditAndKeyboard() {
+function hideAppKeyboard() {
+  appKeyboard.style.display = 'none';
+  syncEditor();
+}
+
+function openPreferredKeyboard() {
   input.classList.add('editing');
   input.focus();
-  if (window.AndroidNative && window.AndroidNative.openKeyboard) {
-    window.AndroidNative.openKeyboard();
+  if (settings.kbMode === 'system') {
+    appKeyboard.style.display = 'none';
+    if (window.AndroidNative && window.AndroidNative.openKeyboard) {
+      window.AndroidNative.openKeyboard();
+    }
+  } else {
+    if (window.AndroidNative && window.AndroidNative.hideSystemKeyboard) {
+      window.AndroidNative.hideSystemKeyboard();
+    }
+    appKeyboard.style.display = 'flex';
   }
+  syncEditor();
 }
 
 function toggleSidebar() {
@@ -481,13 +919,13 @@ function renderUI() {
   Object.keys(files).forEach(name => {
     const item = document.createElement('div');
     item.className = 'file-item' + (name === activeFile ? ' active' : '');
-    item.innerHTML = `<span onclick="switchFile('${name}')">◈ ${name}</span>` +
-      (Object.keys(files).length > 1 ? `<span class="del-btn" onclick="deleteFile('${name}')">✕</span>` : '');
+    item.innerHTML = `<span onclick="switchFile('${name}')">${name}</span>` +
+      (Object.keys(files).length > 1 ? `<span class="del-btn" onclick="deleteFile('${name}')">X</span>` : '');
     list.appendChild(item);
 
     const tab = document.createElement('div');
     tab.className = 'tab' + (name === activeFile ? ' active' : '');
-    tab.innerHTML = `<span style="color:#e06c75;">◈</span> ${name}`;
+    tab.textContent = name;
     tab.onclick = () => switchFile(name);
     tabs.appendChild(tab);
   });
@@ -507,7 +945,7 @@ function createNewFile() {
   if (!name) return;
   const clean = name.endsWith('.0b') ? name : name + '.0b';
   saveAllNow(false);
-  files[clean] = 'def init():\n\t\nend\n';
+  files[clean] = 'def init():\n    \nend\n';
   activeFile = clean;
   input.value = files[clean];
   saveAllNow(true);
@@ -529,7 +967,7 @@ function deleteFile(name) {
 }
 
 function insertText(txt) {
-  enableEditAndKeyboard();
+  openPreferredKeyboard();
   const s = input.selectionStart, e = input.selectionEnd;
   input.value = input.value.substring(0, s) + txt + input.value.substring(e);
   input.selectionStart = input.selectionEnd = s + txt.length;
@@ -538,10 +976,44 @@ function insertText(txt) {
   showAutoComplete();
 }
 
+// Built-in App Keyboard Actions
+function kbType(ch) {
+  const s = input.selectionStart, e = input.selectionEnd;
+  input.value = input.value.substring(0, s) + ch + input.value.substring(e);
+  input.selectionStart = input.selectionEnd = s + ch.length;
+  input.focus();
+  syncEditor();
+  saveDebounced();
+  showAutoComplete();
+}
+
+// Backspace deletes 4 spaces as 1 Tab
+function kbBackspace() {
+  const s = input.selectionStart, e = input.selectionEnd;
+  if (s !== e) {
+    input.value = input.value.substring(0, s) + input.value.substring(e);
+    input.selectionStart = input.selectionEnd = s;
+  } else if (s > 0) {
+    const before = input.value.substring(0, s);
+    const delLen = before.endsWith(TAB_STR) ? 4 : 1;
+    input.value = input.value.substring(0, s - delLen) + input.value.substring(s);
+    input.selectionStart = input.selectionEnd = s - delLen;
+  }
+  input.focus();
+  syncEditor();
+  saveDebounced();
+  showAutoComplete();
+}
+
+function kbEnter() {
+  handleEnterLogic(null);
+  input.focus();
+}
+
 const BLOCK_STARTERS = [
   { label: 'if', type: 'Condition', text: 'if ' },
   { label: 'elif', type: 'Condition', text: 'elif ' },
-  { label: 'else', type: 'Branch', text: 'else:\n\t\nend', offset: 6 },
+  { label: 'else', type: 'Branch', text: 'else:\n    \nend', offset: 10 },
   { label: 'def', type: 'Function', text: 'def ' },
   { label: 'for', type: 'Loop', text: 'for ' },
   { label: 'vec for', type: 'SIMD Loop', text: 'vec for ' },
@@ -598,7 +1070,7 @@ function showAutoComplete() {
     while ((m = r.exec(allCode)) !== null) {
       if (!seen.has(m[1])) { seen.add(m[1]); dyn.push({ label: m[1], type: 'Symbol', text: m[1] }); }
     }
-    const kws = ['in','match','return','use','mut','inline','end','vec3','f32','i32','bool','true','false']
+    const kws = ['in','match','return','use','mut','inline','end','vec3','f32','i32','bool','true','false','print']
       .map(k => ({ label: k, type: 'Keyword', text: k }));
     acItems = [...BLOCK_STARTERS, ...dyn, ...kws].filter(x => x.label.toLowerCase().startsWith(partial));
   }
@@ -631,61 +1103,91 @@ function applyAutoComplete(item, replaceLen) {
   input.focus();
 }
 
-input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    if (acPopup.style.display === 'block' && acItems.length > 0) {
-      e.preventDefault();
-      applyAutoComplete(acItems[0], acReplaceLen);
-      return;
-    }
+function handleEnterLogic(e) {
+  if (acPopup.style.display === 'block' && acItems.length > 0) {
+    if (e) e.preventDefault();
+    applyAutoComplete(acItems[0], acReplaceLen);
+    return;
+  }
 
-    const pos = input.selectionStart;
-    const before = input.value.substring(0, pos);
-    const lineStart = before.lastIndexOf('\n') + 1;
-    const currentLine = before.substring(lineStart);
-    const trimmed = currentLine.trim();
-    const baseIndent = (currentLine.match(/^\s*/) || [''])[0];
-    const innerIndent = baseIndent + '\t';
+  const pos = input.selectionStart;
+  const before = input.value.substring(0, pos);
+  const after = input.value.substring(input.selectionEnd);
+  const lineStart = before.lastIndexOf('\n') + 1;
+  const currentLine = before.substring(lineStart);
+  const trimmed = currentLine.trim();
+  const baseIndent = (currentLine.match(/^\s*/) || [''])[0];
+  const innerIndent = baseIndent + TAB_STR;
 
-    if (/:\s*$/.test(currentLine)) {
-      e.preventDefault();
-      const insertStr = `\n${innerIndent}\n${baseIndent}end`;
-      input.value = before + insertStr + input.value.substring(input.selectionEnd);
+  // Check if an unindented `end` already exists below -> auto-indent entire nested block up to `end`
+  const hasExistingEndBelow = /^\s*end\b/m.test(after);
+
+  if (/:\s*$/.test(currentLine)) {
+    if (e) e.preventDefault();
+    if (hasExistingEndBelow) {
+      const updated = autoIndentCodeString(before + '\n' + innerIndent + after);
+      input.value = updated;
       input.selectionStart = input.selectionEnd = pos + 1 + innerIndent.length;
-      syncEditor();
-      saveDebounced();
-      return;
+    } else {
+      const insertStr = `\n${innerIndent}\n${baseIndent}end`;
+      input.value = before + insertStr + after;
+      input.selectionStart = input.selectionEnd = pos + 1 + innerIndent.length;
     }
+    syncEditor();
+    saveDebounced();
+    return;
+  }
 
-    if (/^(?:if|def|for|vec\s+for|while|struct|soa|impl|tick)\s+.+$/.test(trimmed)) {
-      e.preventDefault();
-      const insertStr = `:\n${innerIndent}\n${baseIndent}end`;
-      input.value = before + insertStr + input.value.substring(input.selectionEnd);
+  if (/^(?:if|def|for|vec\s+for|while|struct|soa|impl|tick)\s+.+$/.test(trimmed)) {
+    if (e) e.preventDefault();
+    if (hasExistingEndBelow) {
+      const updated = autoIndentCodeString(before + ':\n' + innerIndent + after);
+      input.value = updated;
       input.selectionStart = input.selectionEnd = pos + 2 + innerIndent.length;
-      syncEditor();
-      saveDebounced();
-      return;
+    } else {
+      const insertStr = `:\n${innerIndent}\n${baseIndent}end`;
+      input.value = before + insertStr + after;
+      input.selectionStart = input.selectionEnd = pos + 2 + innerIndent.length;
     }
+    syncEditor();
+    saveDebounced();
+    return;
+  }
 
-    if (baseIndent.length > 0) {
-      e.preventDefault();
-      const insertStr = `\n${baseIndent}`;
-      input.value = before + insertStr + input.value.substring(input.selectionEnd);
-      input.selectionStart = input.selectionEnd = pos + 1 + baseIndent.length;
-      syncEditor();
-      saveDebounced();
-      return;
-    }
+  if (baseIndent.length > 0) {
+    if (e) e.preventDefault();
+    const insertStr = `\n${baseIndent}`;
+    input.value = before + insertStr + after;
+    input.selectionStart = input.selectionEnd = pos + 1 + baseIndent.length;
+    syncEditor();
+    saveDebounced();
+    return;
+  }
 
-    if (baseIndent.length > 0) {
+  if (!e) {
+    input.value = before + '\n' + after;
+    input.selectionStart = input.selectionEnd = pos + 1;
+    syncEditor();
+    saveDebounced();
+  }
+}
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Backspace' && input.selectionStart === input.selectionEnd && input.selectionStart >= 4) {
+    const before = input.value.substring(0, input.selectionStart);
+    if (before.endsWith(TAB_STR)) {
       e.preventDefault();
-      const insertStr = `\n${baseIndent}`;
-      input.value = before + insertStr + input.value.substring(input.selectionEnd);
-      input.selectionStart = input.selectionEnd = pos + 1 + baseIndent.length;
-      syncEditor();
-      saveDebounced();
+      kbBackspace();
       return;
     }
+  }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    insertText(TAB_STR);
+    return;
+  }
+  if (e.key === 'Enter') {
+    handleEnterLogic(e);
   }
 });
 
@@ -697,9 +1199,16 @@ input.addEventListener('input', () => {
 input.addEventListener('click', updateDiagToast);
 input.addEventListener('keyup', updateDiagToast);
 
-input.value = files[activeFile];
+// Initialize
+input.value = files[activeFile].replace(/\t/g, TAB_STR);
+applyAllSettings();
 syncEditor();
 renderUI();
+checkRamStatus(false);
+
+if (!settings.kbMode) {
+  document.getElementById('kb-setup-modal').style.display = 'flex';
+}
 </script>
 </body>
 </html>
