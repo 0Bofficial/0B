@@ -1,5 +1,5 @@
 use jni::JNIEnv;
-use jni::objects::{JClass, JString};
+use jni::objects::JClass;
 use jni::sys::jstring;
 
 // ดึงโค้ดที่ Transpile มาจาก src/main.0b
@@ -61,5 +61,5 @@ pub extern "system" fn Java_com_zerob_studio_MainActivity_runZeroBCode<'local>(
 
     let elapsed = start.elapsed().as_micros();
     out.push_str(&format!("[0B Engine] Finished in {} us", elapsed));
-    env.new_string(out).expect("Couldn't create java string!").into_raw().into()
+    env.new_string(out).expect("Couldn't create java string!")
 }
