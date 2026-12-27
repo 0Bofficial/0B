@@ -203,7 +203,11 @@ function toggleOutput() {
 function onRunClicked() {
   saveAllNow(false);
   outputPanel.style.display = 'flex';
-  outputBody.textContent = `[0B Studio] Run button ready (${activeFile}) — runtime execution not attached yet.`;
+  if (window.AndroidNative && window.AndroidNative.executeCode) {
+    outputBody.textContent = window.AndroidNative.executeCode(input.value);
+  } else {
+    outputBody.textContent = "[0B Studio] Native engine unavailable.";
+  }
   syncEditor();
 }
 

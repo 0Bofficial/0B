@@ -22,6 +22,7 @@ class MainActivity : Activity() {
 
     private external fun getAppTitle(): String
     private external fun getVscodeHtml(): String
+    private external fun runZeroBCode(code: String): String
     private lateinit var webView: WebView
 
     private fun getProjectDir(): File {
@@ -35,6 +36,15 @@ class MainActivity : Activity() {
     }
 
     inner class AndroidBridge {
+        @JavascriptInterface
+        fun executeCode(code: String): String {
+            return try {
+                runZeroBCode(code)
+            } catch (e: Exception) {
+                "Runtime Error: ${e.message}"
+            }
+        }
+
         @JavascriptInterface
         fun openKeyboard() {
             runOnUiThread {
